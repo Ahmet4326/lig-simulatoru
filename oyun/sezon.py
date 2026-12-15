@@ -28,6 +28,8 @@ from oyun.ligler_veri import LIGLER, DIGER_KULUPLER, KUPALAR, KUPA_SIRASI
 from oyun.oyuncu import (kadrolari_yukle, kadro_uret, kadro_tamamla, forma_numaralarini_ver, oyuncu_ekle,
                          altyapi_oyuncusu_uret, en_iyi_onbir_ortalamasi, bos_oyuncu_istat, bos_avrupa_istat,
                          deger_yazisi)
+from oyun import moral, sozlesme, ulusal_kupa
+from oyun.kariyer import guveni_degistir
 from oyun.takvim import takvim_olustur, tarih_yazisi, ay_adi, transfer_donemi_mi, ASAMA_ADLARI
 from oyun.transfer import yapay_zeka_transferleri, gelen_teklif_uret
 from oyun.veriler import (BASLANGIC_SEZONU, DIZILISLER, HOCA_DOSYASI, KADRO_DOSYASI, KAYIT_SURUMU,
@@ -126,6 +128,7 @@ def yeni_oyun(veri_klasoru, menajer_adi=None, takim=None):
         "gelen_teklifler": [],
         "is_teklifleri": [],
         "hoca_degisiklikleri": [],
+        "serbest_oyuncular": [],    # sözleşmesi bitip kulübü olmayan oyuncular
         "uyarilar": uyarilar,
         "sonraki_id": 1,
     }
@@ -156,6 +159,7 @@ def yeni_oyun(veri_klasoru, menajer_adi=None, takim=None):
                    for kod, lig in durum["ligler"].items()}
     sezonu_hazirla(durum, siralamalar)
 
+    sozlesme.maas_butcelerini_guncelle(durum)
     if menajer_adi:
         durum["menajer"] = menajer_olustur(menajer_adi)
         kulube_gec(durum, takim)
@@ -220,6 +224,10 @@ def sezonu_hazirla(durum, siralamalar):
     katilimcilar = katilimcilari_belirle(durum, siralamalar)
     durum["kupalar"] = {kod: kupa_kur(durum, kod, katilimcilar[kod]) for kod in KUPA_SIRASI}
 
+    ulusal_kupa.kupalari_kur(durum)
+    moral.sezon_basi(durum)
+    for oyuncu in durum["oyuncular"].values():
+        oyuncu["uceza"] = 0
     durum["takim_istat"] = {}
     durum["son_gun"] = None         # en son oynanan günün sırası ve özeti
     durum["asama"] = "sezon"
@@ -259,13 +267,8 @@ def gunu_oyna(durum):
     if durum.get("menajer") is not None and durum["menajer"]["takim"] is None:
         return [], "Devam etmeden önce Kariyer sayfasından yeni kulübünüzü seçin."
 
-    gun = durum["takvim"][durum["takvim_sira"]]
+    gun = gun_hazirla(durum)
     tarih = gun["tarih"]
-    durum["bugun"] = tarih
-    if gun["tur"] == "hafta_sonu":
-        for oyuncu in durum["oyuncular"].values():
-            if oyuncu["sakat"] > 0:
-                oyuncu["sakat"] -= 1          # sakatlıklar haftada bir iyileşir
 
     sonuclar = []
     hoca_degisiklikleri = []
@@ -278,6 +281,14 @@ def gunu_oyna(durum):
         kupa_sonuclari = kupa_gunu_oyna(durum, kod, asama, indeks, tarih)
         hoca_maclarini_isle(durum, kupa_sonuclari)
         sonuclar += kupa_sonuclari
+    if gun.get("ulusal"):
+        for kod in list(durum.get("ulusal", {})):
+            kupa_sonuclari = ulusal_kupa.tur_oyna(durum, kod, gun["ulusal"], tarih)
+            hoca_maclarini_isle(durum, kupa_sonuclari)
+            sonuclar += kupa_sonuclari
+    durum.pop("_hazir_mac", None)      # kullanılmadıysa (ör. maç yoktu) silinir
+    for sonuc in sonuclar:
+        moral.mac_sonrasi(durum, sonuc)
 
     mesaj = gun_mesaji(durum, gun, sonuclar)
     menajer_haberleri(durum, gun, sonuclar, hoca_degisiklikleri)
@@ -292,8 +303,76 @@ def gunu_oyna(durum):
     return sonuclar, mesaj
 
 
+def gun_hazirla(durum):
+    """Sıradaki günü maça hazırlar: tarih ilerler, hafta sonuysa sakatlıklar bir hafta iyileşir.
+    Menajerin maçı canlı oynanmadan önce de çağrılır; bir gün iki kez hazırlanmaz."""
+    gun = durum["takvim"][durum["takvim_sira"]]
+    durum["bugun"] = gun["tarih"]
+    if gun["tur"] == "hafta_sonu" and not gun.get("hazir"):
+        for oyuncu in durum["oyuncular"].values():
+            if oyuncu["sakat"] > 0:
+                oyuncu["sakat"] -= 1          # sakatlıklar haftada bir iyileşir
+    gun["hazir"] = True
+    return gun
+
+
+def menajerin_gunluk_maci(durum):
+    """Sıradaki günde menajerin takımının maçı varsa bilgisi, yoksa None.
+    Döndürür: {"ev", "dep", "tarafsiz", "ceza_anahtari", "etiket", "uzatma_kurali"}"""
+    takim = menajer_takimi(durum)
+    if takim is None or durum["asama"] != "sezon" or durum["takvim_sira"] >= len(durum["takvim"]):
+        return None
+    gun = durum["takvim"][durum["takvim_sira"]]
+    kod = durum["takimlar"][takim]["lig"]
+    if kod in gun["ligler"]:
+        lig = durum["ligler"][kod]
+        if lig["hafta"] < len(lig["fikstur"]):
+            for ev, dep in lig["fikstur"][lig["hafta"]]:
+                if takim in (ev, dep):
+                    return {"ev": ev, "dep": dep, "tarafsiz": False, "ceza_anahtari": "ceza",
+                            "etiket": f"{lig['ad']} · {lig['hafta'] + 1}. hafta", "uzatma_kurali": None,
+                            "tarih": gun["tarih"]}
+    for kupa_kodu, asama, indeks in gun["kupalar"]:
+        kupa = durum["kupalar"][kupa_kodu]
+        if takim not in kupa["takimlar"]:
+            continue
+        eslesme = istatistik.kupa_eslesmesi(durum, kupa_kodu, asama, indeks, takim)
+        if eslesme is None:
+            continue
+        if asama != "lig" and not any(takim in (e["ev1"], e["dep1"]) and len(e["maclar"]) == indeks
+                                      for e in kupa["turlar"].get(asama, [])):
+            continue
+        ev, dep = eslesme
+        kural = None
+        if asama == "final":
+            def kural(ev_gol, dep_gol):
+                return ev_gol == dep_gol
+        elif asama != "lig" and indeks == 1:
+            ilk = next(e["maclar"][0] for e in kupa["turlar"][asama] if takim in (e["ev1"], e["dep1"]))
+
+            def kural(ev_gol, dep_gol, ilk=ilk):
+                # Rövanşın ev sahibi ilk maçın deplasman takımı
+                return ilk["ev_gol"] + dep_gol == ilk["dep_gol"] + ev_gol
+        etiket = f"{kupa['ad']} · " + (f"Lig aşaması {indeks + 1}. maç" if asama == "lig" else
+                                       ASAMA_ADLARI[asama] + ("" if asama == "final" else
+                                                              (", 1. maç" if indeks == 0 else ", rövanş")))
+        return {"ev": ev, "dep": dep, "tarafsiz": asama == "final", "ceza_anahtari": "aceza", "etiket": etiket,
+                "uzatma_kurali": kural, "tarih": gun["tarih"]}
+    if gun.get("ulusal") and kod in durum.get("ulusal", {}):
+        eslesme = ulusal_kupa.takimin_eslesmesi(durum, kod, gun["ulusal"], takim)
+        if eslesme:
+            kupa = durum["ulusal"][kod]
+            return {"ev": eslesme[0], "dep": eslesme[1], "tarafsiz": gun["ulusal"] == "final",
+                    "ceza_anahtari": "uceza", "uzatma_kurali": lambda ev_gol, dep_gol: ev_gol == dep_gol,
+                    "etiket": f"{kupa['ad']} · {ulusal_kupa.TUR_ADLARI[gun['ulusal']]}", "tarih": gun["tarih"]}
+    return None
+
+
 def gun_mesaji(durum, gun, sonuclar):
     """Oynanan gün için kısa bir özet cümlesi."""
+    if gun["tur"] == "ulusal":
+        return (f"{tarih_yazisi(gun['tarih'], False)}: Ulusal kupalar "
+                f"({ulusal_kupa.TUR_ADLARI[gun['ulusal']].lower()}) · {len(sonuclar)} maç.")
     if gun["tur"] == "avrupa":
         adlar = sorted({KUPALAR[kod]["kisa"] + " " + ASAMA_ADLARI[asama].lower() for kod, asama, i in gun["kupalar"]})
         return f"{tarih_yazisi(gun['tarih'], False)}: Avrupa gecesi ({', '.join(adlar)}) · {len(sonuclar)} maç."
@@ -363,6 +442,16 @@ def transfer_gunu_isleri(durum):
             durum["ocak_transferleri"] = True
             transferler = yapay_zeka_transferleri(durum, OCAK_TRANSFER_SAYISI)
             transfer_haberi(durum, transferler, "Devre arası transfer dönemi açıldı")
+            takim = menajer_takimi(durum)
+            bitenler = sozlesme.biten_sozlesmeler(durum, takim) if takim else []
+            if bitenler:
+                haber_ekle(durum, "Sözleşmesi biten oyuncular",
+                           "Şu oyuncuların sözleşmesi bu sezonun sonunda bitiyor. Uzatmazsanız sezon sonunda "
+                           "bonservissiz ayrılacaklar:\n" +
+                           "\n".join(f"• {o['ad']} ({MEVKI_ADLARI[o['mevki']]}, {o['yas']} yaş, reyting {o['guc']}, "
+                                     f"{sozlesme.maas_yazisi(o.get('maas', 0))})"
+                                     for o in sorted(bitenler, key=lambda o: -o["guc"])) +
+                           "\n\nKadro & Taktik sayfasından sözleşmelerini uzatabilirsiniz.", "transfer")
     elif durum.get("gelen_teklifler"):
         durum["gelen_teklifler"] = []
 
@@ -472,9 +561,22 @@ def sezon_sonu_islemleri(durum):
             kupa_kazandir(durum, kupa["sampiyon"], f"{kupa['ad']} şampiyonluğu")
     durum["gecmis"]["avrupa"].append(avrupa_kaydi)
 
+    # Ulusal kupalar
+    ulusal_kaydi = {"sezon": sezon_yazisi}
+    menajerin = menajer_takimi(durum)
+    for kod, kupa in durum.get("ulusal", {}).items():
+        ulusal_kaydi[kod] = {"sampiyon": kupa["sampiyon"], "finalist": kupa["finalist"]}
+        if kupa["sampiyon"]:
+            kupa_kazandir(durum, kupa["sampiyon"], f"{kupa['ad']} şampiyonluğu")
+            if kupa["sampiyon"] == menajerin:
+                durum["menajer"]["kupalar"].append(f"{sezon_yazisi} {kupa['ad']} şampiyonluğu")
+                guveni_degistir(durum, 8)
+    durum["gecmis"].setdefault("ulusal", []).append(ulusal_kaydi)
+
     oduller = istatistik.sezon_bireysel_odulleri(durum)
     durum["gecmis"]["oduller"].append({"sezon": sezon_yazisi, "oduller": oduller})
 
+    durum["sezon_sonu"] = {"dusenler": dusenler}       # iş tekliflerinde düşen kulüpler olmasın diye
     menajer_yazisi = sezon_sonu_degerlendir(durum, siralamalar, kupa_sonuclari)
 
     ozet = ", ".join(f"{LIGLER[kod]['ad']}: {sira[0]}" for kod, sira in siralamalar.items() if kod == "TR")
@@ -485,6 +587,7 @@ def sezon_sonu_islemleri(durum):
 
     metin = [f"{LIGLER[kod]['ad']}: {sira[0]}" for kod, sira in siralamalar.items()]
     metin += [f"{KUPALAR[kod]['ad']}: {bilgi['sampiyon']}" for kod, bilgi in kupa_sonuclari.items()]
+    metin += [f"{kupa['ad']}: {kupa['sampiyon']}" for kupa in durum.get("ulusal", {}).values() if kupa["sampiyon"]]
     metin += [f"{odul['baslik']}: {odul['ad']} ({odul['takim']})" for odul in oduller]
     if menajer_yazisi:
         metin.insert(0, "Yönetimin değerlendirmesi: " + menajer_yazisi + "\n")
@@ -695,6 +798,15 @@ def altyapi_ve_kadro_duzeni(durum):
             kadro.append(oyuncu_ekle(durum, genc))
             if takim == menajerin:
                 menajerin_gencleri.append(genc)
+        # Sözleşmesi biten oyuncular yüzünden bir mevkide oyuncu eksik kalırsa altyapıdan tamamlanır
+        for mevki, en_az in KADRO_EN_AZ.items():
+            while sum(1 for i in kadro if durum["oyuncular"][i]["mevki"] == mevki) < en_az:
+                numaralar = {durum["oyuncular"][oyuncu_id]["forma_no"] for oyuncu_id in kadro}
+                genc = altyapi_oyuncusu_uret(takim, mevki, bilgi["guc"], kullanilan_isimler, numaralar,
+                                             bilgi["havuz"], bilgi["ulke"])
+                kadro.append(oyuncu_ekle(durum, genc))
+                if takim == menajerin:
+                    menajerin_gencleri.append(genc)
         if takim == menajerin:
             continue
         # Kadro fazlası: en az değerli oyuncular ayrılır (gençlerin potansiyeli hesaba katılır)
@@ -785,6 +897,9 @@ def yeni_sezon_baslat(durum):
 
     siralamalar = durum["sezon_sonu"]["siralamalar"]
     emekli_sayisi, gencler = oyuncu_gelisimi(durum)
+    for oyuncu in durum.get("serbest_oyuncular", []):
+        oyuncu["yas"] += 1
+    ayrilanlar = sozlesme.sezon_sonu_sozlesmeler(durum)
     for hoca in list(durum["hocalar"].values()) + durum["serbest_hocalar"]:
         hoca["yas"] += 1
     degisiklikler = lig_degisiklikleri(durum)
@@ -795,7 +910,13 @@ def yeni_sezon_baslat(durum):
     sezonu_hazirla(durum, siralamalar)
     # Avrupa kupaları kurulduktan sonra transferler (katılım ödülleri bütçeye eklendi)
     transferler = yapay_zeka_transferleri(durum, YAZ_TRANSFER_SAYISI)
+    sozlesme.yapay_zeka_serbest_imzalari(durum)
+    sozlesme.maas_butcelerini_guncelle(durum)
     durum["gelen_teklifler"] = []
+    if ayrilanlar:
+        haber_ekle(durum, "Sözleşmesi biten oyuncular ayrıldı",
+                   "Sözleşmesi uzatılmayan şu oyuncular kulüpten ayrıldı:\n" +
+                   "\n".join("• " + ad for ad in ayrilanlar), "transfer")
 
     mesaj = sezon_adi(durum["sezon"]) + " sezonu başladı!"
     if emekli_sayisi > 0:
@@ -843,7 +964,24 @@ def metinden_durum(metin):
         return None, "Bu dosya bu programın kayıt dosyası değil."
     if durum["surum"] != KAYIT_SURUMU:
         return None, ESKI_KAYIT
+    eski_kaydi_guncelle(durum)
     return durum, sezon_adi(durum["sezon"]) + " sezonu kaydı yüklendi."
+
+
+def eski_kaydi_guncelle(durum):
+    """Form/moral, sözleşmeler ve ulusal kupalar eklenmeden önceki kayıtlara eksik bilgileri ekler."""
+    for oyuncu in durum["oyuncular"].values():
+        oyuncu.setdefault("form", 0.0)
+        oyuncu.setdefault("formlar", [])
+        oyuncu.setdefault("uceza", 0)
+    for bilgi in durum["takimlar"].values():
+        bilgi.setdefault("moral", moral.NORMAL_MORAL)
+    sozlesme.eksikleri_tamamla(durum)
+    if "maas_butcesi" not in next(iter(durum["takimlar"].values())):
+        sozlesme.maas_butcelerini_guncelle(durum)
+    durum.setdefault("ulusal", {})              # eski sezonun takviminde kupa günü yok; yeni sezonda kurulur
+    durum["gecmis"].setdefault("ulusal", [])
+    durum.setdefault("alt_lig_kadrolari", {})
 
 
 def kaydet(durum, dosya):

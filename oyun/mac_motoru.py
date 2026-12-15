@@ -16,6 +16,7 @@
 
 import random
 
+from oyun.moral import etkin_guc, moral_etkisi
 from oyun.oyuncu import ilk_onbir_sec, guc_degeri
 from oyun.veriler import MEVKILER, MENTALITELER
 
@@ -60,9 +61,9 @@ def takim_gucleri(onbir):
     """İlk 11'deki oyunculardan takımın hücum, savunma ve orta saha gücünü hesaplar.
     Forvet ve orta sahalar hücum, kaleci ve defanslar savunma gücünü oluşturur.
     Döndürür: (hucum, savunma, orta_saha) demeti"""
-    hucum = [o["guc"] for o in onbir if o["mevki"] in ("FV", "OS")]
-    savunma = [o["guc"] for o in onbir if o["mevki"] not in ("FV", "OS")]
-    orta_saha = [o["guc"] for o in onbir if o["mevki"] == "OS"]
+    hucum = [etkin_guc(o) for o in onbir if o["mevki"] in ("FV", "OS")]
+    savunma = [etkin_guc(o) for o in onbir if o["mevki"] not in ("FV", "OS")]
+    orta_saha = [etkin_guc(o) for o in onbir if o["mevki"] == "OS"]
     return ortalama(hucum), ortalama(savunma), ortalama(orta_saha)
 
 
@@ -71,6 +72,11 @@ def hoca_etkisi(durum, takim):
     Örn: 84 reytingli hoca +2.1, 60 reytingli hoca -1.5 puan."""
     hoca = durum.get("hocalar", {}).get(takim)
     return 0 if hoca is None else (hoca["reyting"] - ORTALAMA_HOCA) * HOCA_ETKI_KATSAYISI
+
+
+def takim_etkisi(durum, takim):
+    """Hoca ve moralin takımın hücum ve savunma gücüne toplam etkisi."""
+    return hoca_etkisi(durum, takim) + moral_etkisi(durum, takim)
 
 
 def hoca_adi(durum, takim):
@@ -280,6 +286,11 @@ def mac_oyna(durum, ev, dep, tarafsiz=False, ceza_anahtari="ceza"):
         ceza_anahtari : hangi cezalar geçerli ("ceza" lig, "aceza" Avrupa)
     Döndürür: maçın bütün bilgilerini içeren bir sözlük
     """
+    # Menajer bu maçı canlı oynadıysa sonucu hazırdır (oyun/canli_mac.py)
+    hazir = durum.get("_hazir_mac")
+    if hazir is not None and hazir["ev"] == ev and hazir["dep"] == dep:
+        return durum.pop("_hazir_mac")
+
     menajer_takimi = menajerin_takimi(durum)
     tercih = durum.get("taktik", {}).get("ilk11")
 
@@ -295,8 +306,8 @@ def mac_oyna(durum, ev, dep, tarafsiz=False, ceza_anahtari="ceza"):
     #    Teknik direktörün etkisi hücuma da savunmaya da eklenir.
     ev_hucum, ev_savunma, ev_orta = takim_gucleri(ev_onbir)
     dep_hucum, dep_savunma, dep_orta = takim_gucleri(dep_onbir)
-    ev_hoca = hoca_etkisi(durum, ev)
-    dep_hoca = hoca_etkisi(durum, dep)
+    ev_hoca = takim_etkisi(durum, ev)
+    dep_hoca = takim_etkisi(durum, dep)
     ev_olasilik = gol_olasiligi(ev_hucum + ev_hoca, dep_savunma + dep_hoca, ev_sahibi=not tarafsiz)
     dep_olasilik = gol_olasiligi(dep_hucum + dep_hoca, ev_savunma + ev_hoca)
 

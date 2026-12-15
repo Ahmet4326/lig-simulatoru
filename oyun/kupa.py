@@ -201,9 +201,11 @@ def eleme_maci_oyna(durum, kupa, asama, bacak, tarih):
 
         if tek_mac:
             # Final: berabereyse uzatma, o da berabereyse penaltılar
+            # Canlı oynanan maçta uzatma ve penaltılar zaten oynanmış olabilir
             if sonuc["ev_gol"] == sonuc["dep_gol"]:
-                uzatmayi_oyna(durum, sonuc)
-                if sonuc["ev_gol"] == sonuc["dep_gol"]:
+                if not sonuc.get("uzatma"):
+                    uzatmayi_oyna(durum, sonuc)
+                if sonuc["ev_gol"] == sonuc["dep_gol"] and not sonuc.get("penaltilar"):
                     penaltilari_at(sonuc)
             e["kazanan"] = sonuc[kazanan_taraf(sonuc)]
             e["toplam"] = [sonuc["ev_gol"], sonuc["dep_gol"]]
@@ -213,10 +215,11 @@ def eleme_maci_oyna(durum, kupa, asama, bacak, tarih):
             ev1_toplam = ilk["ev_gol"] + sonuc["dep_gol"]
             dep1_toplam = ilk["dep_gol"] + sonuc["ev_gol"]
             if ev1_toplam == dep1_toplam:
-                uzatmayi_oyna(durum, sonuc)
+                if not sonuc.get("uzatma"):
+                    uzatmayi_oyna(durum, sonuc)
                 ev1_toplam = ilk["ev_gol"] + sonuc["dep_gol"]
                 dep1_toplam = ilk["dep_gol"] + sonuc["ev_gol"]
-                if ev1_toplam == dep1_toplam:
+                if ev1_toplam == dep1_toplam and not sonuc.get("penaltilar"):
                     penaltilari_at(sonuc)
             if ev1_toplam != dep1_toplam:
                 e["kazanan"] = e["ev1"] if ev1_toplam > dep1_toplam else e["dep1"]

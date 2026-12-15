@@ -368,6 +368,10 @@ def olay_isareti_ciz(eksen, x, y, tur):
         eksen.plot(x, y, marker="P", markersize=12, markerfacecolor="#e03131", markeredgecolor="white",
                    markeredgewidth=0.8, zorder=3)
         return
+    if tur == "Değişiklik":
+        eksen.plot(x, y + 0.12, marker="^", markersize=7, markerfacecolor="#5fd38d", markeredgecolor="none", zorder=3)
+        eksen.plot(x, y - 0.12, marker="v", markersize=7, markerfacecolor="#ff7b72", markeredgecolor="none", zorder=3)
+        return
     kart_sekli = [(-0.6, -1), (0.6, -1), (0.6, 1), (-0.6, 1)]
     if tur in ("Sarı", "Kırmızı"):
         renk = "#f2c12e" if tur == "Sarı" else "#e03131"
@@ -387,7 +391,9 @@ def zaman_cizelgesi_satirlari(sonuc):
     olaylar = ([(dakika, 0, takim, "GOL", golcu, asist) for dakika, takim, golcu_id, golcu, asist_id, asist in sonuc["goller"]]
                + [(dakika, 1, takim, tur, ad, None) for dakika, takim, oyuncu_id, ad, tur in sonuc["kartlar"]]
                + [(dakika, 2, takim, "Sakatlık", ad, f"{hafta} hafta yok")
-                  for dakika, takim, oyuncu_id, ad, hafta in sonuc.get("sakatliklar", [])])
+                  for dakika, takim, oyuncu_id, ad, hafta in sonuc.get("sakatliklar", [])]
+               + [(dakika, 3, takim, "Değişiklik", giren, "Çıkan: " + cikan)
+                  for dakika, takim, cikan_id, cikan, giren_id, giren in sonuc.get("degisiklikler", [])])
     olaylar.sort(key=lambda olay: (olay[0], olay[1]))
 
     satirlar = []
@@ -450,6 +456,10 @@ def olaylar_ciz(eksen, durum, sonuc):
             eksen.text(kenar_x, y, skor, ha=kenar_hiza, va="center", color=numara_rengi(renkler[taraf]["vurgu"]),
                        fontsize=9.5, fontweight="bold",
                        bbox={"boxstyle": "round,pad=0.35", "facecolor": renkler[taraf]["vurgu"], "edgecolor": "none"})
+        elif tur == "Değişiklik":
+            eksen.text(yazi_x, y + 0.12, "↑ " + ad, ha=hiza, va="center", color="#5fd38d", fontsize=10)
+            eksen.text(yazi_x, y - 0.22, "↓ " + alt.replace("Çıkan: ", ""), ha=hiza, va="center", color="#ff7b72",
+                       fontsize=8.5)
         elif tur == "Sakatlık":
             eksen.text(yazi_x, y + 0.12, ad, ha=hiza, va="center", color=YAZI_RENGI, fontsize=10)
             eksen.text(yazi_x, y - 0.22, "Sakatlandı · " + alt, ha=hiza, va="center", color=SOLUK_RENK, fontsize=8.5)

@@ -48,12 +48,33 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 - Final tarafsız sahada tek maçtır.
 - Katılım, galibiyet ve tur atlama için para ödülleri var.
 
+**Maç günü**
+- Her maçınızdan önce **maç öncesi ekranı** açılır: güç ve moral karşılaştırması, rakibin son 5 maçı, tehlikeli oyuncuları, tahmini oyun anlayışı ve sizin muhtemel 11'iniz. Diziliş ve oyun anlayışını burada değiştirebilirsiniz.
+- Maç **dakika dakika canlı** oynanır ve maça müdahale edebilirsiniz:
+  - 5 oyuncu değişikliği hakkı,
+  - oyun anlayışını (defansif / dengeli / hücum) maç içinde değiştirme,
+  - devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
+- Rakip takım da skora göre taktik değiştirir ve oyuncu değişikliği yapar. Eleme maçlarında uzatma ve penaltılar da canlı oynanır.
+
+**Form ve moral**
+- Oyuncunun son 5 maçtaki puanları formunu belirler; formdaki oyuncu sahada daha güçlüdür.
+- Galibiyetler takımın moralini yükseltir, mağlubiyetler düşürür; moral takımın gücünü etkiler.
+
+**Ulusal kupalar**
+- Türkiye Kupası, FA Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France, Taça de Portugal ve KNVB Beker.
+- Tek maç eleme, her tur yeni kura, final tarafsız sahada.
+
 **Kariyer modu**
 - Yönetim her sezon bir hedef koyar: şampiyonluk, Avrupa, üst yarı ya da ligde kalmak.
 - Yönetimin güveni her maçtan sonra değişir. Güven tükenirse ya da takım küme düşerse kovulursunuz ve daha küçük kulüplerden iş teklifi alırsınız. Başarılı sezonlardan sonra büyük kulüplerden teklif gelir.
 - Gelen kutusunda maç sonuçları, sakatlıklar, yönetim uyarıları, transfer teklifleri ve kupa haberleri toplanır.
 - Taktik ekranında dizilişi (6 seçenek), oyun anlayışını (defansif / dengeli / hücum) ve kendi ilk 11'inizi belirlersiniz.
 - Maçlarınızı dakika dakika "canlı" izleyebilirsiniz.
+
+**Sözleşmeler ve maaşlar**
+- Her oyuncunun sözleşme bitiş tarihi ve yıllık maaşı var. Kulübün maaş bütçesi aşılamaz.
+- Sözleşmesi biten oyuncuyu uzatmazsanız sezon sonunda bonservissiz ayrılır; Ocak'ta gelen kutusuna uyarı düşer.
+- Sözleşmesi biten oyuncular serbest kalır; serbest oyuncuları bonservis ödemeden, sadece maaşla imzalayabilirsiniz.
 
 **Transfer**
 - Transfer dönemleri Ağustos, Ocak ve sezon arasıdır.
@@ -115,6 +136,10 @@ main.py                 giriş noktası
 oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
   ligler_veri.py        ligler, kulüpler, Avrupa kupaları ve ödülleri
   mac_motoru.py         tek bir maçın simülasyonu (goller, kartlar, sakatlıklar, puanlar)
+  canli_mac.py          menajerin maçını dakika dakika oynatan motor (değişiklik, taktik)
+  ulusal_kupa.py        ulusal kupalar (Türkiye Kupası, FA Cup...)
+  moral.py              oyuncu formu ve takım morali
+  sozlesme.py           sözleşmeler, maaşlar, serbest oyuncular
   lig.py                fikstür, puan tablosu, ikili averaj
   kupa.py               Avrupa kupaları: lig aşaması, play-off, eleme ağacı, final
   takvim.py             sezon takvimi (hafta sonları, Avrupa geceleri, milli aralar)
@@ -129,6 +154,7 @@ oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
 arayuz/                 tkinter arayüzü
   uygulama.py           ana pencere, üst çubuk, menü, simülasyon düğmeleri
   baslangic.py          açılış ekranı ve kulüp seçimi
+  mac_oncesi.py         maç öncesi ekranı (rakip analizi, taktik)
   mac_detay.py          maç detayı ve canlı maç penceresi
   saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
   sayfalar/             ana sayfa, kadro, transfer, puan durumu, Avrupa, ...

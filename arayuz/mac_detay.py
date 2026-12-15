@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oyun import istatistik
+from oyun.mac_motoru import hoca_adi
 from arayuz import saha
 from arayuz.bilesenler import (yazi_etiketi, rozet_resmi, grafik_olustur, Tablo, puan_etiketi)
 from arayuz.tema import (ARKA_PLAN, KART_RENGI, SOLUK_YAZI, CIZGI_RENGI, VURGU, ALTIN, baslik_cubugunu_koyu_yap,
@@ -163,156 +164,275 @@ def mac_detay_penceresi(ana, durum, sonuc, oyuncu_ac=None):
 
 # ------------------------------------------------------------ canlı maç
 
-OLAY_SIMGELERI = {"GOL": "⚽", "Sakatlık": "✚"}
-HIZLAR = {"Yavaş": 140, "Normal": 70, "Hızlı": 25}      # bir dakikanın kaç milisaniye süreceği
+HIZLAR = {"Yavaş": 450, "Normal": 200, "Hızlı": 60}      # bir dakikanın kaç milisaniye süreceği
+OLAY_RENKLERI = {"kart_sari": "#f2c12e", "kart_kirmizi": "#e03131"}
 
 
-class CanliMac:
-    """Menajerin maçını canlı anlatım gibi gösteren pencere.
-    Skor, dakika, ilerleme çubuğu ve olay akışı; bittiğinde maç detayına geçilebilir."""
+class CanliMacPenceresi:
+    """Menajerin maçını dakika dakika oynatan pencere (oyun/canli_mac.py motoruyla).
+    Maç sırasında oyuncu değiştirilebilir ve oyun anlayışı değiştirilebilir.
+    Devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
+    Maç bitince bitince(sonuc) çağrılır."""
 
-    def __init__(self, ana, durum, sonuc, oyuncu_ac=None, bitince=None):
-        self.ana = ana
-        self.durum = durum
-        self.sonuc = sonuc
-        self.oyuncu_ac = oyuncu_ac
+    def __init__(self, uyg, motor, etiket, bitince):
+        self.uyg = uyg
+        self.durum = uyg.durum
+        self.motor = motor
         self.bitince = bitince
-        self.dakika = 0
-        self.son_dakika = 120 if sonuc.get("uzatma") else 90
-        self.ev_gol = self.dep_gol = 0
-        self.olaylar = istatistik.mac_olaylari(sonuc)
-        self.sira = 0
-        self.hiz = tk.StringVar(value="Normal")
+        self.taraf = motor.menajer_tarafi or "ev"
         self.zamanlayici = None
+        self.duraklatildi = True
+        self.hiz = tk.StringVar(value="Normal")
+        self.mentalite = tk.StringVar(value=motor.mentalite[self.taraf])
+        self.bitti_bildirildi = False
 
-        self.pencere = yeni_pencere(ana, "Canlı: " + sonuc["ev"] + " - " + sonuc["dep"], "860x640")
+        self.pencere = yeni_pencere(uyg.pencere, f"Canlı: {motor.takim['ev']} - {motor.takim['dep']}", "1240x800")
         self.pencere.protocol("WM_DELETE_WINDOW", self.kapat)
+        self.pencere.grab_set()
         zemin = ttk.Frame(self.pencere, padding=12)
         zemin.pack(fill="both", expand=True)
-        self.skor, self.alt = skorbord_yap(zemin, durum, sonuc, 0, 0)
+        gecici = {"ev": motor.takim["ev"], "dep": motor.takim["dep"], "ev_gol": 0, "dep_gol": 0,
+                  "hocalar": {t: hoca_adi(self.durum, motor.takim[t]) for t in ("ev", "dep")},
+                  "dizilis": {t: "-".join(map(str, self.durum["dizilisler"][motor.takim[t]])) for t in ("ev", "dep")},
+                  "mentalite": dict(motor.mentalite), "etiket": etiket}
+        self.skor, self.alt = skorbord_yap(zemin, self.durum, gecici, 0, 0)
 
-        orta = tk.Frame(zemin, background=ARKA_PLAN)
-        orta.pack(fill="x", pady=(10, 6))
-        self.dakika_yazisi = yazi_etiketi(orta, "0'", 20, True, renk=VURGU, zemin=ARKA_PLAN)
+        kontrol = ttk.Frame(zemin)
+        kontrol.pack(fill="x", pady=(10, 6))
+        self.dakika_yazisi = yazi_etiketi(kontrol, "0'", 20, True, renk=VURGU, zemin=ARKA_PLAN, width=4)
         self.dakika_yazisi.pack(side="left")
-        self.ilerleme = ttk.Progressbar(orta, maximum=self.son_dakika, mode="determinate")
+        self.ilerleme = ttk.Progressbar(kontrol, maximum=90, mode="determinate")
         self.ilerleme.pack(side="left", fill="x", expand=True, padx=14)
         for ad in HIZLAR:
-            ttk.Radiobutton(orta, text=ad, value=ad, variable=self.hiz, style="Toggle.TButton").pack(side="left", padx=2)
-        self.atla_dugmesi = ttk.Button(orta, text="Sona atla", command=self.sona_atla)
-        self.atla_dugmesi.pack(side="left", padx=(8, 0))
+            ttk.Radiobutton(kontrol, text=ad, value=ad, variable=self.hiz, style="Toggle.TButton").pack(side="left",
+                                                                                                         padx=2)
+        self.oynat_dugmesi = ttk.Button(kontrol, text="▶  Başlat", style="Accent.TButton", width=12,
+                                        command=self.oynat_duraklat)
+        self.oynat_dugmesi.pack(side="left", padx=(10, 4))
+        self.atla_dugmesi = ttk.Button(kontrol, text="Sona atla", command=self.sona_atla)
+        self.atla_dugmesi.pack(side="left")
 
-        renkler = saha.mac_renkleri(durum, sonuc["ev"], sonuc["dep"])
-        self.akis = tk.Text(zemin, background=KART_RENGI, foreground="#e0e0e0", relief="flat", wrap="word",
-                            font=(YAZI_TIPI, 11), padx=16, pady=12, height=18, cursor="arrow")
-        self.akis.pack(fill="both", expand=True)
+        govde = ttk.Frame(zemin)
+        govde.pack(fill="both", expand=True)
+        self.akis = tk.Text(govde, background=KART_RENGI, foreground="#e0e0e0", relief="flat", wrap="word",
+                            font=(YAZI_TIPI, 11), padx=16, pady=12, cursor="arrow")
+        self.akis.pack(side="left", fill="both", expand=True)
+        renkler = saha.mac_renkleri(self.durum, motor.takim["ev"], motor.takim["dep"])
         self.akis.tag_configure("dakika", foreground=SOLUK_YAZI, font=(KALIN_YAZI_TIPI, 10))
         self.akis.tag_configure("gol_ev", foreground=renkler["ev"]["vurgu"], font=(KALIN_YAZI_TIPI, 12))
         self.akis.tag_configure("gol_dep", foreground=renkler["dep"]["vurgu"], font=(KALIN_YAZI_TIPI, 12))
         self.akis.tag_configure("bilgi", foreground=ALTIN, font=(KALIN_YAZI_TIPI, 10))
         self.akis.tag_configure("normal", foreground="#d0d0d0")
-        self.akis.tag_configure("kart_sari", foreground="#f2c12e", font=(KALIN_YAZI_TIPI, 12))
-        self.akis.tag_configure("kart_kirmizi", foreground="#e03131", font=(KALIN_YAZI_TIPI, 12))
+        self.akis.tag_configure("degisiklik", foreground="#8fb8de")
+        for etiket_adi, renk in OLAY_RENKLERI.items():
+            self.akis.tag_configure(etiket_adi, foreground=renk, font=(KALIN_YAZI_TIPI, 12))
         self.akis.configure(state="disabled")
 
-        self.alt_cubuk = ttk.Frame(zemin)
-        self.alt_cubuk.pack(fill="x", pady=(10, 0))
-        self.detay_dugmesi = ttk.Button(self.alt_cubuk, text="Maç detayı", style="Accent.TButton",
-                                        command=self.detay_ac, state="disabled")
-        self.detay_dugmesi.pack(side="right")
-        ttk.Button(self.alt_cubuk, text="Kapat", command=self.kapat).pack(side="right", padx=8)
+        panel = tk.Frame(govde, background=KART_RENGI, width=380)
+        panel.pack(side="left", fill="y", padx=(10, 0))
+        panel.pack_propagate(False)
+        ic = tk.Frame(panel, background=KART_RENGI)
+        ic.pack(fill="both", expand=True, padx=14, pady=12)
+        yazi_etiketi(ic, "OYUN ANLAYIŞI", 8, True, renk="#7a7a7a").pack(anchor="w")
+        satir = tk.Frame(ic, background=KART_RENGI)
+        satir.pack(fill="x", pady=(4, 10))
+        for ad in ("Defansif", "Dengeli", "Hücum"):
+            ttk.Radiobutton(satir, text=ad, value=ad, variable=self.mentalite, style="Toggle.TButton",
+                            command=self.mentalite_degisti).pack(side="left", padx=(0, 4), fill="x", expand=True)
+        self.saha_basligi = yazi_etiketi(ic, "SAHADAKİLER", 8, True, renk="#7a7a7a")
+        self.saha_basligi.pack(anchor="w")
+        self.sahadakiler = tk.Listbox(ic, height=11, background="#1e1e1e", foreground="#e0e0e0", relief="flat",
+                                      selectbackground="#2f60d8", font=(YAZI_TIPI, 10), activestyle="none",
+                                      exportselection=False, highlightthickness=0)
+        self.sahadakiler.pack(fill="x", pady=(2, 8))
+        yazi_etiketi(ic, "YEDEKLER", 8, True, renk="#7a7a7a").pack(anchor="w")
+        self.yedekler = tk.Listbox(ic, height=7, background="#1e1e1e", foreground="#e0e0e0", relief="flat",
+                                   selectbackground="#2f60d8", font=(YAZI_TIPI, 10), activestyle="none",
+                                   exportselection=False, highlightthickness=0)
+        self.yedekler.pack(fill="x", pady=(2, 8))
+        self.degistir_dugmesi = ttk.Button(ic, text="⇄  Oyuncu değiştir", style="Accent.TButton",
+                                           command=self.degistir)
+        self.degistir_dugmesi.pack(fill="x")
+        self.hak_yazisi = yazi_etiketi(ic, "", 9, renk=SOLUK_YAZI)
+        self.hak_yazisi.pack(anchor="w", pady=(4, 0))
+        self.bilgi_yazisi = yazi_etiketi(ic, "Kadronuzu kontrol edin ve maçı başlatın.", 10, True, renk=ALTIN,
+                                         wraplength=340, justify="left")
+        self.bilgi_yazisi.pack(anchor="w", pady=(10, 0))
 
-        self.yaz("0'", f"Hakemin düdüğüyle maç başladı! {sonuc['ev']} - {sonuc['dep']}", "bilgi")
-        self.zamanlayici = self.pencere.after(400, self.ilerle)
+        alt = ttk.Frame(zemin)
+        alt.pack(fill="x", pady=(10, 0))
+        self.devam_dugmesi = ttk.Button(alt, text="Devam et  ▸", style="Accent.TButton", command=self.kapat,
+                                        state="disabled")
+        self.devam_dugmesi.pack(side="right")
+        self.detay_dugmesi = ttk.Button(alt, text="Maç detayı", command=self.detay_ac, state="disabled")
+        self.detay_dugmesi.pack(side="right", padx=8)
 
-    def yaz(self, dakika, metin, etiket="normal"):
+        self.listeleri_yenile()
+        self.yaz("0'", f"{motor.takim['ev']} - {motor.takim['dep']} maçı birazdan başlıyor.", "bilgi")
+        self.pencere.bind("<space>", lambda olay: self.oynat_duraklat())
+
+    # -------------------------------------------------------- listeler
+
+    def oyuncu_satiri(self, oyuncu_id):
+        o = self.durum["oyuncular"][oyuncu_id]
+        isaret = ""
+        if oyuncu_id in self.motor.sari_gorenler:
+            isaret += "  ■"
+        if oyuncu_id in self.motor.zorunlu_degisiklik:
+            isaret += "  ✚ SAKAT"
+        return f"{o['forma_no']:>3}  {o['mevki']}  {o['ad']}  ({o['guc']}){isaret}"
+
+    def listeleri_yenile(self):
+        t = self.taraf
+        self.sahadakiler.delete(0, "end")
+        sira = {"KL": 0, "DF": 1, "OS": 2, "FV": 3}
+        self.saha_listesi = sorted(self.motor.sahada[t], key=lambda i: sira[self.durum["oyuncular"][i]["mevki"]])
+        for i, oyuncu_id in enumerate(self.saha_listesi):
+            self.sahadakiler.insert("end", self.oyuncu_satiri(oyuncu_id))
+            if oyuncu_id in self.motor.zorunlu_degisiklik:
+                self.sahadakiler.itemconfigure(i, foreground="#ff7b72")
+            elif oyuncu_id in self.motor.sari_gorenler:
+                self.sahadakiler.itemconfigure(i, foreground="#f2c12e")
+        self.yedekler.delete(0, "end")
+        self.yedek_listesi = list(self.motor.yedekler[t])
+        for oyuncu_id in self.yedek_listesi:
+            self.yedekler.insert("end", self.oyuncu_satiri(oyuncu_id))
+        self.saha_basligi.configure(text=f"SAHADAKİLER ({len(self.motor.sahada[t])})")
+        self.hak_yazisi.configure(text=f"Kalan değişiklik hakkı: {self.motor.degisiklik_hakki[t]}")
+
+    # -------------------------------------------------------- akış
+
+    def yaz(self, dakika, metin, etiket="normal", simge=None, simge_etiketi=None):
         self.akis.configure(state="normal")
         self.akis.insert("end", f"{dakika:>5}   ", "dakika")
+        if simge:
+            self.akis.insert("end", simge + "  ", simge_etiketi or etiket)
         self.akis.insert("end", metin + "\n", etiket)
         self.akis.see("end")
         self.akis.configure(state="disabled")
 
-    def olaylari_yaz(self):
-        """Şu ana kadarki dakikaya gelen bütün olayları akışa yazar."""
-        while self.sira < len(self.olaylar) and self.olaylar[self.sira][0] <= self.dakika:
-            dakika, tur, aciklama, takim = self.olaylar[self.sira]
-            self.sira += 1
-            taraf = "ev" if takim == self.sonuc["ev"] else "dep"
-            simge = OLAY_SIMGELERI.get(tur, "")
-            if tur.startswith("Kırmızı") or tur == "Sarı":
-                # Kart emojileri tkinter'da çizilemiyor; renkli kare kullanıyorum
-                self.akis.configure(state="normal")
-                self.akis.insert("end", f"{dakika}'".rjust(5) + "   ", "dakika")
-                self.akis.insert("end", "■  ", "kart_sari" if tur == "Sarı" else "kart_kirmizi")
-                if tur == "Sarı":
-                    metin = f"{aciklama} ({takim}) sarı kart gördü."
-                elif tur == "Kırmızı":
-                    metin = f"{aciklama} ({takim}) kırmızı kartla oyundan atıldı!"
-                else:
-                    metin = f"{aciklama} ({takim}) ikinci sarı karttan kırmızı kartla oyundan atıldı!"
-                self.akis.insert("end", metin + "\n", "normal")
-                self.akis.see("end")
-                self.akis.configure(state="disabled")
-                continue
-            if tur == "GOL":
-                if taraf == "ev":
-                    self.ev_gol += 1
-                else:
-                    self.dep_gol += 1
-                self.skor.configure(text=f"{self.ev_gol}  -  {self.dep_gol}")
-                self.yaz(f"{dakika}'", f"{simge}  GOOOL! {takim}: {aciklama}   [{self.ev_gol}-{self.dep_gol}]",
-                         "gol_" + taraf)
-            else:
-                self.yaz(f"{dakika}'", f"{simge}  {aciklama} ({takim}) sakatlandı ve oyuna devam edemiyor.")
+    def olaylari_goster(self, olaylar):
+        dakika = f"{self.motor.dakika}'"
+        dur = False
+        for tur, taraf, aciklama in olaylar:
+            takim = self.motor.takim[taraf] if taraf else ""
+            if tur == "gol":
+                self.yaz(dakika, f"GOOOL! {takim}: {aciklama}   [{self.motor.skor['ev']}-{self.motor.skor['dep']}]",
+                         "gol_" + taraf, "⚽")
+            elif tur == "kart":
+                self.yaz(dakika, f"{aciklama} ({takim}) sarı kart gördü.", "normal", "■", "kart_sari")
+            elif tur == "kirmizi":
+                self.yaz(dakika, f"{aciklama} ({takim}) kırmızı kartla oyundan atıldı!", "normal", "■", "kart_kirmizi")
+                if taraf == self.taraf:
+                    dur = True
+                    self.bilgi_yazisi.configure(text="Bir oyuncunuz atıldı. Taktiğinizi gözden geçirin.")
+            elif tur == "sakatlik":
+                self.yaz(dakika, f"{aciklama} · {takim}", "normal", "✚")
+                if taraf == self.taraf and self.motor.zorunlu_degisiklik:
+                    dur = True
+                    self.bilgi_yazisi.configure(text="Oyuncunuz sakatlandı! Yerine girecek oyuncuyu seçin "
+                                                     "(seçmezseniz en uygun yedek girer).")
+            elif tur == "degisiklik":
+                self.yaz(dakika, f"Oyuncu değişikliği ({takim}): {aciklama}", "degisiklik", "⇄")
+            elif tur == "bilgi":
+                self.yaz(dakika, aciklama, "bilgi")
+                if self.motor.dakika in (45, 90) and not self.motor.bitti:
+                    dur = True
+                    self.bilgi_yazisi.configure(text="Devre arası. Değişiklik yapabilir, oyun anlayışını "
+                                                     "değiştirebilirsiniz." if self.motor.dakika == 45 else
+                                                "Uzatmalara gidiliyor. Son değişikliklerinizi yapın.")
+            elif tur == "bitti":
+                self.yaz("MS", aciklama, "bilgi")
+        self.skor.configure(text=f"{self.motor.skor['ev']}  -  {self.motor.skor['dep']}")
+        self.dakika_yazisi.configure(text=f"{self.motor.dakika}'")
+        self.ilerleme.configure(maximum=self.motor.son_dakika)
+        self.ilerleme["value"] = self.motor.dakika
+        if self.motor.bitti:
+            self.maci_bitir()
+        elif dur:
+            self.duraklat()
+        self.listeleri_yenile()
 
-    def ilerle(self):
-        self.dakika += 1
-        self.olaylari_yaz()
-        self.dakika_yazisi.configure(text=f"{self.dakika}'")
-        self.ilerleme["value"] = self.dakika
-        if self.dakika == 45:
-            self.yaz("45'", f"İlk yarı sona erdi.  {self.ev_gol} - {self.dep_gol}", "bilgi")
-        elif self.dakika == 90 and self.son_dakika == 120:
-            self.yaz("90'", f"Normal süre berabere bitti ({self.ev_gol} - {self.dep_gol}). Uzatmalar oynanacak!",
-                     "bilgi")
-        if self.dakika >= self.son_dakika:
-            self.bitir()
+    # -------------------------------------------------------- oynatma
+
+    def oynat_duraklat(self):
+        if self.motor.bitti:
             return
-        self.zamanlayici = self.pencere.after(HIZLAR[self.hiz.get()], self.ilerle)
+        if self.duraklatildi:
+            self.duraklatildi = False
+            self.oynat_dugmesi.configure(text="❚❚  Duraklat")
+            self.bilgi_yazisi.configure(text="")
+            self.zamanlayici = self.pencere.after(50, self.ilerle)
+        else:
+            self.duraklat()
 
-    def sona_atla(self):
-        if self.zamanlayici is not None:
-            self.pencere.after_cancel(self.zamanlayici)
-        self.dakika = self.son_dakika
-        self.olaylari_yaz()
-        self.dakika_yazisi.configure(text=f"{self.dakika}'")
-        self.ilerleme["value"] = self.dakika
-        self.bitir()
-
-    def bitir(self):
-        self.zamanlayici = None
-        sonuc = self.sonuc
-        self.skor.configure(text=f"{sonuc['ev_gol']}  -  {sonuc['dep_gol']}")
-        self.yaz("MS", f"Maç sona erdi: {istatistik.skor_metni(sonuc)}{istatistik.skor_eki(sonuc)}", "bilgi")
-        if sonuc.get("penaltilar"):
-            kazanan = sonuc["ev"] if sonuc["penaltilar"][0] > sonuc["penaltilar"][1] else sonuc["dep"]
-            self.yaz("PEN", f"Penaltılar: {sonuc['penaltilar'][0]} - {sonuc['penaltilar'][1]} · "
-                            f"Kazanan {kazanan}!", "bilgi")
-        mac_adami = self.durum["oyuncular"].get(sonuc["mac_adami"])
-        if mac_adami:
-            self.yaz("★", f"Maçın adamı: {mac_adami['ad']} ({mac_adami['takim']}) · "
-                          f"{sonuc['puanlar'][sonuc['mac_adami']]}", "bilgi")
-        self.atla_dugmesi.state(["disabled"])
-        self.detay_dugmesi.state(["!disabled"])
-        self.detay_dugmesi.focus_set()
-
-    def detay_ac(self):
-        mac_detay_penceresi(self.ana, self.durum, self.sonuc, self.oyuncu_ac)
-
-    def kapat(self):
+    def duraklat(self):
+        self.duraklatildi = True
         if self.zamanlayici is not None:
             self.pencere.after_cancel(self.zamanlayici)
             self.zamanlayici = None
+        self.oynat_dugmesi.configure(text="▶  Devam")
+
+    def ilerle(self):
+        self.zamanlayici = None
+        if self.duraklatildi or self.motor.bitti:
+            return
+        self.olaylari_goster(self.motor.dakika_oyna())
+        if not self.duraklatildi and not self.motor.bitti:
+            self.zamanlayici = self.pencere.after(HIZLAR[self.hiz.get()], self.ilerle)
+
+    def sona_atla(self):
+        self.duraklat()
+        self.olaylari_goster(self.motor.sona_kadar_oyna())
+
+    def maci_bitir(self):
+        if self.bitti_bildirildi:
+            return
+        self.bitti_bildirildi = True
+        self.duraklat()
+        self.sonuc = self.motor.sonuc()
+        if self.sonuc.get("penaltilar"):
+            p = self.sonuc["penaltilar"]
+            self.yaz("PEN", f"Penaltılarda kazanan: {self.sonuc['ev'] if p[0] > p[1] else self.sonuc['dep']}", "bilgi")
+        adam = self.durum["oyuncular"].get(self.sonuc["mac_adami"])
+        if adam:
+            self.yaz("★", f"Maçın adamı: {adam['ad']} ({adam['takim']}) · {self.sonuc['puanlar'][adam['id']]}", "bilgi")
+        for dugme in (self.oynat_dugmesi, self.atla_dugmesi, self.degistir_dugmesi):
+            dugme.state(["disabled"])
+        self.devam_dugmesi.state(["!disabled"])
+        self.detay_dugmesi.state(["!disabled"])
+        self.bilgi_yazisi.configure(text="Maç bitti. 'Devam et' ile günün diğer maçları oynanır.")
+        self.devam_dugmesi.focus_set()
+
+    # -------------------------------------------------------- müdahaleler
+
+    def mentalite_degisti(self):
+        if self.motor.mentalite_degistir(self.taraf, self.mentalite.get()):
+            self.yaz(f"{self.motor.dakika}'", f"Oyun anlayışı: {self.mentalite.get()}", "degisiklik", "⚙")
+
+    def degistir(self):
+        cikan = self.sahadakiler.curselection()
+        giren = self.yedekler.curselection()
+        if not cikan or not giren:
+            self.bilgi_yazisi.configure(text="Önce sahadan çıkacak oyuncuyu, sonra yedeklerden gireni seçin.")
+            return
+        basarili, mesaj = self.motor.degisiklik(self.taraf, self.saha_listesi[cikan[0]], self.yedek_listesi[giren[0]])
+        if basarili:
+            self.yaz(f"{max(1, self.motor.dakika)}'", f"Oyuncu değişikliği: {mesaj}", "degisiklik", "⇄")
+        self.bilgi_yazisi.configure(text=mesaj if not basarili else "")
+        self.listeleri_yenile()
+
+    def detay_ac(self):
+        mac_detay_penceresi(self.pencere, self.durum, self.sonuc, self.uyg.oyuncu_ac)
+
+    def kapat(self):
+        """Pencere kapanınca maç bitmediyse sonuna kadar oynatılır, sonra sonuç bildirilir."""
+        self.duraklat()
+        if not self.motor.bitti:
+            self.motor.sona_kadar_oyna()
+            self.sonuc = self.motor.sonuc()
+        elif not hasattr(self, "sonuc"):
+            self.sonuc = self.motor.sonuc()
+        self.pencere.grab_release()
         self.pencere.destroy()
-        if self.bitince is not None:
-            self.bitince()
+        self.bitince(self.sonuc)

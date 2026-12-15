@@ -154,7 +154,10 @@ def is_teklifi_uret(durum, en_az_guc, en_cok_guc, adet=3):
     """Gücü verilen aralıkta olan lig kulüplerinden iş teklifleri seçer.
     Aralıkta yeterli kulüp yoksa aralığın ortasına en yakın kulüpler seçilir."""
     orta = (en_az_guc + en_cok_guc) / 2
-    adaylar = [t for t, b in durum["takimlar"].items() if b.get("lig") and t != durum["menajer"].get("takim")]
+    # Bu yaz küme düşecek kulüpler teklif yapmaz
+    dusenler = {t for liste in ((durum.get("sezon_sonu") or {}).get("dusenler") or {}).values() for t in liste}
+    adaylar = [t for t, b in durum["takimlar"].items()
+               if b.get("lig") and t != durum["menajer"].get("takim") and t not in dusenler]
     aralikta = [t for t in adaylar if en_az_guc <= durum["takimlar"][t]["guc"] <= en_cok_guc]
     random.shuffle(aralikta)
     if len(aralikta) < adet:

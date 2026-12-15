@@ -12,7 +12,9 @@ from oyun import istatistik
 from oyun.hoca import hoca_karnesi
 from oyun.kupa import takimin_kupasi
 from oyun.ligler_veri import LIGLER, KUPALAR
+from oyun.moral import takim_morali, moral_yazisi
 from oyun.oyuncu import deger_yazisi
+from oyun.sozlesme import toplam_maas
 from oyun.veriler import MEVKILER
 from arayuz import saha
 from arayuz.bilesenler import (Tablo, yazi_etiketi, rozet_resmi, grafik_olustur, form_rozetleri, temizle,
@@ -169,7 +171,9 @@ class KuluplerSayfasi(Sayfa):
         kutular.pack(side="right", padx=18)
         for baslik, deger in (("Kulüp gücü", bilgi["guc"]), ("En iyi 11", ozet["ilk11_reyting"]),
                               ("Kadro değeri", deger_yazisi(ozet["kadro_degeri"])),
-                              ("Bütçe", deger_yazisi(bilgi["butce"])), ("Yaş ort.", ozet["yas_ortalamasi"]),
+                              ("Bütçe", deger_yazisi(bilgi["butce"])),
+                              ("Maaşlar", f"{toplam_maas(durum, takim):.1f} M€"),
+                              ("Moral", moral_yazisi(takim_morali(durum, takim))), ("Yaş ort.", ozet["yas_ortalamasi"]),
                               ("Oyuncu / yabancı", f"{ozet['oyuncu_sayisi']} / {ozet['yabanci']}")):
             kutu = tk.Frame(kutular, background=KART_RENGI)
             kutu.pack(side="left", padx=10)

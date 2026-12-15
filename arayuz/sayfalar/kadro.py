@@ -13,6 +13,8 @@ from matplotlib.patches import Circle
 
 from oyun import istatistik
 from oyun.oyuncu import ilk_onbir_sec
+from oyun.moral import moral_yazisi, takim_morali
+from oyun.sozlesme import toplam_maas, maas_butcesi, maas_talebi, maas_yazisi, sozlesme_uzat, bos_maas
 from oyun.veriler import DIZILIS_YAZILARI, MENTALITELER, MEVKILER, MEVKI_ADLARI
 from arayuz import saha
 from arayuz.bilesenler import Tablo, sayfa_basligi, grafik_olustur, yazi_etiketi
@@ -65,15 +67,18 @@ class KadroSayfasi(Sayfa):
         ttk.Button(dugmeler, text="En iyi 11'i seç", command=self.en_iyileri_sec).pack(side="left", padx=6)
         ttk.Button(dugmeler, text="Seçimi temizle (otomatik)", command=self.temizle).pack(side="left")
         ttk.Button(dugmeler, text="Oyuncu profili", command=self.profil_ac).pack(side="right")
+        ttk.Button(dugmeler, text="Sözleşme uzat…", command=self.sozlesme_penceresi).pack(side="right", padx=6)
 
-        self.tablo = Tablo(sol, ("11", "No", "Oyuncu", "Mvk", "Yaş", "Reyting", "Pot.", "Değer", "Maç", "Gol",
-                                 "Asist", "Ort. Puan", "Durum"),
-                           {"Oyuncu": 190, "Durum": 100}, yukseklik=22,
+        self.tablo = Tablo(sol, ("11", "No", "Oyuncu", "Mvk", "Yaş", "Reyting", "Pot.", "Form", "Değer", "Maaş",
+                                 "Sözleşme", "Maç", "Gol", "Asist", "Ort. Puan", "Durum"),
+                           {"Oyuncu": 180, "Durum": 90}, yukseklik=22,
                            cift_tik=lambda satir: self.ilk11_degistir(satir["id"]))
-        for sutun, genislik in (("11", 34), ("No", 40), ("Mvk", 44), ("Yaş", 44), ("Pot.", 46), ("Değer", 80)):
+        for sutun, genislik in (("11", 34), ("No", 40), ("Mvk", 44), ("Yaş", 44), ("Pot.", 46), ("Değer", 76),
+                                ("Form", 46), ("Maaş", 80), ("Sözleşme", 70), ("Maç", 44), ("Gol", 44), ("Asist", 48)):
             self.tablo.sutun_genisligi(sutun, genislik)
         self.tablo.agac.tag_configure("secili11", foreground=ALTIN)
         self.tablo.agac.tag_configure("oynayamaz", foreground="#ff7b72")
+        self.tablo.agac.tag_configure("bitiyor", foreground="#e8a33d")
         self.tablo.pack(fill="both", expand=True)
         ttk.Label(sol, text="Çift tık: oyuncuyu ilk 11'e al ya da çıkar. Tercih ettiğiniz 11'den sakat ya da "
                             "cezalı olanların yerine en iyi uygun oyuncu oynar.",
@@ -118,8 +123,10 @@ class KadroSayfasi(Sayfa):
         self.mentalite_aciklama.configure(text=MENTALITE_ACIKLAMALARI[self.mentalite.get()])
         ozet = istatistik.kadro_ozeti(durum, takim)
         self.alt_yazi.configure(text=f"{takim} · {ozet['oyuncu_sayisi']} oyuncu · yaş ort. {ozet['yas_ortalamasi']} · "
-                                     f"en iyi 11 reytingi {ozet['ilk11_reyting']} · kadro değeri "
-                                     f"{ozet['kadro_degeri']:.1f} M€")
+                                     f"en iyi 11 {ozet['ilk11_reyting']} · kadro değeri {ozet['kadro_degeri']:.1f} M€ · "
+                                     f"moral: {moral_yazisi(takim_morali(durum, takim)).lower()} · maaşlar "
+                                     f"{toplam_maas(durum, takim):.2f} / {maas_butcesi(durum, takim):.2f} M€ "
+                                     "(turuncu: sözleşmesi bu sezon bitiyor)")
         tercih = set(self.tercih())
         satirlar = istatistik.kadro_satirlari(durum, takim)
         sira = {mevki: i for i, mevki in enumerate(MEVKILER)}
@@ -128,6 +135,8 @@ class KadroSayfasi(Sayfa):
             satir["11"] = "★" if satir["id"] in tercih else ""
 
         def etiket(satir):
+            if satir["Sözleşme"] <= durum["sezon"] + 1:
+                return ("bitiyor",)
             if satir["Durum"]:
                 return ("oynayamaz",)
             return ("secili11",) if satir["id"] in tercih else ()
@@ -253,3 +262,53 @@ class KadroSayfasi(Sayfa):
         satir = self.tablo.secili()
         if satir is not None:
             self.uyg.oyuncu_ac(satir["id"])
+
+    # -------------------------------------------------------- sözleşme
+
+    def sozlesme_penceresi(self):
+        satir = self.tablo.secili()
+        if satir is None:
+            self.uyg.bildirim(False, "Önce tablodan bir oyuncu seçin.")
+            return
+        from arayuz.mac_detay import yeni_pencere
+        from arayuz.tema import KART_RENGI, BASARI_RENGI, HATA_RENGI, SOLUK_YAZI
+        oyuncu = self.durum["oyuncular"][satir["id"]]
+        talep = maas_talebi(self.durum, oyuncu, self.benim, uzatma=True)
+        pencere = yeni_pencere(self.uyg.pencere, "Sözleşme: " + oyuncu["ad"], "480x400")
+        pencere.grab_set()
+        ic = tk.Frame(pencere, background=KART_RENGI)
+        ic.pack(fill="both", expand=True, padx=14, pady=14)
+        yazi_etiketi(ic, oyuncu["ad"], 15, True).pack(anchor="w", padx=16, pady=(14, 0))
+        yazi_etiketi(ic, f"{MEVKI_ADLARI[oyuncu['mevki']]} · {oyuncu['yas']} yaş · reyting {oyuncu['guc']}", 9,
+                     renk=SOLUK_YAZI).pack(anchor="w", padx=16)
+        bilgi = (f"Şu anki sözleşme: Haziran {oyuncu['sozlesme'] + 1} · {maas_yazisi(oyuncu.get('maas', 0))}\n"
+                 f"Oyuncunun beklentisi: yaklaşık {maas_yazisi(talep)}\n"
+                 f"Maaş bütçesinde boşta: {maas_yazisi(max(0, bos_maas(self.durum, self.benim)))}")
+        yazi_etiketi(ic, bilgi, 10, justify="left").pack(anchor="w", padx=16, pady=12)
+        form = tk.Frame(ic, background=KART_RENGI)
+        form.pack(anchor="w", padx=16)
+        yazi_etiketi(form, "Süre (yıl)", 9).grid(row=0, column=0, sticky="w")
+        yil = ttk.Spinbox(form, from_=1, to=5, width=6)
+        yil.set(3 if oyuncu["yas"] < 31 else 1)
+        yil.grid(row=1, column=0, padx=(0, 16))
+        yazi_etiketi(form, "Yıllık maaş (M€)", 9).grid(row=0, column=1, sticky="w")
+        maas = ttk.Entry(form, width=12)
+        maas.insert(0, f"{talep:.3f}")
+        maas.grid(row=1, column=1)
+        sonuc = yazi_etiketi(ic, "", 10, True, wraplength=420, justify="left")
+        sonuc.pack(anchor="w", padx=16, pady=10)
+
+        def teklif():
+            try:
+                yil_sayisi = int(yil.get())
+                maas_degeri = float(maas.get().replace(",", "."))
+            except ValueError:
+                sonuc.configure(text="Süre ve maaş için sayı yazın.", foreground=HATA_RENGI)
+                return
+            basarili, mesaj = sozlesme_uzat(self.durum, oyuncu["id"], yil_sayisi, maas_degeri)
+            sonuc.configure(text=mesaj, foreground=BASARI_RENGI if basarili else HATA_RENGI)
+            if basarili:
+                self.uyg.kaydedilmedi = True
+                self.uyg.bildirim(True, mesaj)
+                self.yenile()
+        ttk.Button(ic, text="Teklif yap", style="Accent.TButton", command=teklif).pack(anchor="w", padx=16)

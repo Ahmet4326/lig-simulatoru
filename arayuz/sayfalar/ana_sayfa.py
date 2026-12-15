@@ -10,6 +10,7 @@ from tkinter import ttk
 
 from oyun import istatistik
 from oyun.kariyer import guven_yazisi
+from oyun.moral import takim_morali, moral_yazisi
 from oyun.kupa import takimin_kupasi
 from oyun.ligler_veri import LIGLER, KUPALAR
 from oyun.sezon import sezon_adi
@@ -32,7 +33,7 @@ class AnaSayfa(Sayfa):
         self.kartlar_cercevesi.pack(fill="x")
         self.kartlar = {}
         for anahtar, baslik in (("sira", "Lig sırası"), ("puan", "Puan · Averaj"), ("hedef", "Yönetimin hedefi"),
-                                ("guven", "Yönetimin güveni"), ("avrupa", "Avrupa")):
+                                ("guven", "Yönetimin güveni"), ("moral", "Takım morali"), ("avrupa", "Kupalar")):
             self.kartlar[anahtar] = kart_olustur(self.kartlar_cercevesi, baslik)
         self.guven_cubugu = ttk.Progressbar(self.kartlar["guven"].master, maximum=100, length=140)
         self.guven_cubugu.pack(anchor="w", fill="x", pady=(4, 0))
@@ -106,11 +107,18 @@ class AnaSayfa(Sayfa):
         renk = BASARI_RENGI if guven >= 60 else (UYARI_RENGI if guven >= 30 else HATA_RENGI)
         self.kartlar["guven"].configure(text=guven_yazisi(guven), foreground=renk)
         self.guven_cubugu["value"] = guven
+        moral = takim_morali(durum, takim)
+        self.kartlar["moral"].configure(text=f"{moral_yazisi(moral)} ({moral:.0f})",
+                                        foreground=BASARI_RENGI if moral >= 70 else (UYARI_RENGI if moral >= 45
+                                                                                    else HATA_RENGI))
         kupa = takimin_kupasi(durum, takim)
+        parcalar = []
         if kupa:
-            self.kartlar["avrupa"].configure(text=f"{KUPALAR[kupa]['kisa']} · {durum['kupalar'][kupa]['ilerleme'][takim]}")
-        else:
-            self.kartlar["avrupa"].configure(text="Avrupa'da yok")
+            parcalar.append(f"{KUPALAR[kupa]['kisa']}: {durum['kupalar'][kupa]['ilerleme'][takim]}")
+        ulusal = durum.get("ulusal", {}).get(kod)
+        if ulusal and takim in ulusal["ilerleme"]:
+            parcalar.append(f"Kupa: {ulusal['ilerleme'][takim]}")
+        self.kartlar["avrupa"].configure(text=" · ".join(parcalar) or "-")
 
         self.sol_ust_baslik.configure(text="SIRADAKİ MAÇLAR")
         self.fikstur.pack(fill="x")

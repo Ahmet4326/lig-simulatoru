@@ -14,6 +14,7 @@ import random
 from oyun.finans import para_ekle
 from oyun.oyuncu import (piyasa_degeri, bos_forma_numarasi, altyapi_oyuncusu_uret, deger_yazisi, oyuncu_ekle,
                          AS_SAYISI)
+from oyun.sozlesme import sozlesme_ver, maas_talebi, bos_maas, maas_yazisi
 from oyun.takvim import transfer_donemi_mi
 from oyun.veriler import KADRO_EN_AZ, KADRO_EN_FAZLA, MEVKILER, MEVKI_ADLARI
 
@@ -78,8 +79,8 @@ def oyuncuyu_tasi(durum, oyuncu_id, yeni_takim):
         durum["kadrolar"][eski_takim].append(oyuncu_ekle(durum, genc))
 
 
-def transfer_yap(durum, oyuncu_id, yeni_takim, bedel, tur="Bonservis"):
-    """Transferi tamamlar: para el değiştirir, oyuncu taşınır, kayıt tutulur.
+def transfer_yap(durum, oyuncu_id, yeni_takim, bedel, tur="Bonservis", maas=None):
+    """Transferi tamamlar: para el değiştirir, oyuncu taşınır, yeni sözleşme imzalanır, kayıt tutulur.
     Döndürür: transfer kaydı"""
     oyuncu = durum["oyuncular"][oyuncu_id]
     eski_takim = oyuncu["takim"]
@@ -87,6 +88,9 @@ def transfer_yap(durum, oyuncu_id, yeni_takim, bedel, tur="Bonservis"):
         para_ekle(durum, yeni_takim, -bedel, f"{oyuncu['ad']} transferi")
         para_ekle(durum, eski_takim, bedel, f"{oyuncu['ad']} satışı")
     oyuncuyu_tasi(durum, oyuncu_id, yeni_takim)
+    ilk_sezon = durum["sezon"] + (1 if durum["asama"] == "sezon_bitti" else 0)
+    sozlesme_ver(oyuncu, ilk_sezon, random.randint(3, 5) if oyuncu["yas"] <= 29 else random.randint(1, 3),
+                 maas if maas is not None else maas_talebi(durum, oyuncu, yeni_takim))
     kayit = {"Tarih": durum["bugun"], "sezon": durum["sezon"], "Oyuncu": oyuncu["ad"], "id": oyuncu_id,
              "Mevki": MEVKI_ADLARI[oyuncu["mevki"]], "Yaş": oyuncu["yas"], "Reyting": oyuncu["guc"],
              "Eski kulüp": eski_takim, "Yeni kulüp": yeni_takim, "Bedel": round(bedel, 2), "Tür": tur}
@@ -124,6 +128,12 @@ def teklif_yap(durum, oyuncu_id, bedel):
     if oyuncu["guc"] - alici_guc > 7 and satici_guc > alici_guc:
         return False, f"{oyuncu['ad']} kulübünüze gelmeyi kabul etmedi (daha büyük bir kulüpte oynamak istiyor)."
 
+    # Oyuncunun maaş talebi kulübün maaş bütçesine sığmalı
+    talep = maas_talebi(durum, oyuncu, benim)
+    if talep > bos_maas(durum, benim) + 1e-9:
+        return False, (f"Maaş bütçeniz yetmiyor: {oyuncu['ad']} {maas_yazisi(talep)} istiyor, "
+                       f"boşta {maas_yazisi(max(0, bos_maas(durum, benim)))} var.")
+
     esik = {"yildiz": 1.35, "as": 1.12, "yedek": 0.9}[takimdaki_onemi(durum, oyuncu)]
     esik += sans.uniform(-0.08, 0.08)
     if bedel < deger * esik:
@@ -131,8 +141,9 @@ def teklif_yap(durum, oyuncu_id, bedel):
             return False, f"{satici} teklifi çok düşük buldu ve görüşmeyi reddetti."
         istenen = round(deger * esik * 1.02, 1)
         return False, f"{satici} teklifi reddetti. Kulüp yaklaşık {deger_yazisi(istenen)} istiyor."
-    transfer_yap(durum, oyuncu_id, benim, bedel)
-    return True, f"{oyuncu['ad']} {deger_yazisi(bedel)} bedelle kadronuza katıldı!"
+    transfer_yap(durum, oyuncu_id, benim, bedel, maas=talep)
+    return True, (f"{oyuncu['ad']} {deger_yazisi(bedel)} bedelle kadronuza katıldı! "
+                  f"Sözleşme: {oyuncu['sozlesme'] + 1} yazına kadar, {maas_yazisi(talep)}.")
 
 
 def satis_teklifleri(durum, oyuncu_id):

@@ -16,7 +16,7 @@ from oyun.oyuncu import deger_yazisi
 from oyun.takvim import transfer_donemi_mi, tarih_yazisi
 from arayuz import bilesenler
 from arayuz.bilesenler import yazi_etiketi, rozet_resmi, logo_resmi
-from arayuz.mac_detay import mac_detay_penceresi, CanliMac
+from arayuz.mac_detay import mac_detay_penceresi, CanliMacPenceresi
 from arayuz.tema import (stilleri_ayarla, baslik_cubugunu_koyu_yap, YAN_PANEL, UST_CUBUK, YAZI,
                          SOLUK_YAZI, VURGU, BASARI_RENGI, HATA_RENGI, UYARI_RENGI, KALIN_YAZI_TIPI, YAZI_TIPI,
                          CIZGI_RENGI)
@@ -34,6 +34,7 @@ MENU = (
     ("puan", "Puan Durumu", "≡", False),
     ("fikstur", "Fikstür", "▦", False),
     ("avrupa", "Avrupa Kupaları", "★", False),
+    ("ulusal", "Ulusal Kupalar", "♛", False),
     ("oyuncular", "Oyuncular", "☺", False),
     ("kulupler", "Kulüpler", "◈", False),
     ("sezon", "Sezon Özeti", "◔", False),
@@ -58,6 +59,8 @@ def sayfa_sinifi(anahtar):
         from arayuz.sayfalar.fikstur import FiksturSayfasi as sinif
     elif anahtar == "avrupa":
         from arayuz.sayfalar.avrupa import AvrupaSayfasi as sinif
+    elif anahtar == "ulusal":
+        from arayuz.sayfalar.ulusal import UlusalSayfasi as sinif
     elif anahtar == "oyuncular":
         from arayuz.sayfalar.oyuncular import OyuncularSayfasi as sinif
     elif anahtar == "kulupler":
@@ -421,7 +424,7 @@ class Uygulama:
                 dugme.state(["!disabled"])
             self.mesgul = False
         if macim is not None and self.canli_izle.get():
-            CanliMac(self.pencere, self.durum, macim, self.oyuncu_ac)
+            self.mac_ac(macim)
         if self.durum["asama"] == "sezon_bitti" and basarili and self.durum.get("sezon_sonu"):
             self.otomatik_kaydet()
             if self.aktif_sayfa != "sezon":
@@ -446,26 +449,72 @@ class Uygulama:
         return False
 
     def devam(self):
-        if self.kulup_gerekli() or self.durum["asama"] != "sezon":
+        if self.kulup_gerekli() or self.durum["asama"] != "sezon" or self.mesgul:
+            return
+        bilgi = sezon.menajerin_gunluk_maci(self.durum)
+        if bilgi is not None:
+            self.mac_gunu(bilgi)
             return
 
         def calistir():
             sonuclar, mesaj = sezon.gunu_oyna(self.durum)
-            return True, mesaj, self.menajerin_maci(sonuclar)
+            return True, mesaj, None
         self.islem_yap(calistir)
 
     def sonraki_mac(self):
-        if self.kulup_gerekli() or self.durum["asama"] != "sezon":
+        """Menajerin bir sonraki maçının gününe kadar ilerler, sonra maç öncesi ekranını açar."""
+        if self.kulup_gerekli() or self.durum["asama"] != "sezon" or self.mesgul:
             return
+        if sezon.menajerin_gunluk_maci(self.durum) is None:
+            def calistir():
+                sonuclar, toplam, mesaj = sezon.gunleri_oyna(
+                    self.durum, lambda s: sezon.menajerin_gunluk_maci(self.durum) is not None, self.ilerleme)
+                return True, mesaj, None
+            self.islem_yap(calistir)
+        bilgi = sezon.menajerin_gunluk_maci(self.durum)
+        if bilgi is not None:
+            self.mac_gunu(bilgi)
 
+    def mac_gunu(self, bilgi):
+        """Menajerin maç günü: canlı izleme açıksa maç öncesi ekranı, kapalıysa hızlı sonuç."""
+        if not self.canli_izle.get():
+            self.gunu_bitir(None, goster=True)
+            return
+        from arayuz.mac_oncesi import MacOncesi
+        self.mesgul = True
+
+        def secildi(karar):
+            self.mesgul = False
+            if karar == "canli":
+                self.canli_mac_oyna(bilgi)
+            elif karar == "hizli":
+                self.gunu_bitir(None, goster=True)
+        MacOncesi(self, bilgi, secildi)
+
+    def canli_mac_oyna(self, bilgi):
+        from oyun.canli_mac import CanliMac as CanliMotor
+        sezon.gun_hazirla(self.durum)
+        motor = CanliMotor(self.durum, bilgi["ev"], bilgi["dep"], bilgi["tarafsiz"], bilgi["ceza_anahtari"],
+                           bilgi["uzatma_kurali"])
+        self.mesgul = True
+
+        def bitti(sonuc):
+            self.mesgul = False
+            self.gunu_bitir(sonuc)
+        CanliMacPenceresi(self, motor, bilgi["etiket"], bitti)
+
+    def gunu_bitir(self, hazir_sonuc, goster=False):
+        """Günün bütün maçlarını oynatır; menajerin maçı canlı oynandıysa onun sonucu kullanılır."""
         def calistir():
-            macim, mesaj = sezon.sonraki_maca_kadar(self.durum, self.ilerleme)
+            if hazir_sonuc is not None:
+                self.durum["_hazir_mac"] = hazir_sonuc
+            sonuclar, mesaj = sezon.gunu_oyna(self.durum)
+            macim = self.menajerin_maci(sonuclar)
             if macim is not None:
                 from oyun.istatistik import skor_metni, skor_eki
                 mesaj = f"{macim.get('etiket', '')}: {skor_metni(macim)}{skor_eki(macim)}"
-            return True, mesaj, macim
+            return True, mesaj, macim if goster else None
         self.islem_yap(calistir)
-
     def ayi_oyna(self):
         if self.kulup_gerekli() or self.durum["asama"] != "sezon":
             return

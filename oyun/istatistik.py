@@ -8,7 +8,9 @@
 
 from oyun.lig import tabloyu_sirala
 from oyun.ligler_veri import LIGLER, KUPALAR, KUPA_SIRASI
+from oyun.moral import form_yazisi
 from oyun.oyuncu import piyasa_degeri, deger_yazisi
+from oyun.sozlesme import maas_yazisi
 from oyun.takvim import tarih_yazisi, kisa_tarih
 from oyun.veriler import MEVKI_ADLARI
 
@@ -120,6 +122,10 @@ def takimin_maclari(durum, takim):
         if takim in kupa["takimlar"]:
             from oyun.kupa import kupa_maclari
             maclar += [mac for mac in kupa_maclari(kupa) if takim in (mac["ev"], mac["dep"])]
+    ulusal = durum.get("ulusal", {}).get(kod) if kod else None
+    if ulusal and takim in ulusal["takimlar"]:
+        from oyun.ulusal_kupa import kupa_maclari as ulusal_maclari
+        maclar += [mac for mac in ulusal_maclari(ulusal) if takim in (mac["ev"], mac["dep"])]
     maclar.sort(key=lambda mac: mac.get("tarih", ""), reverse=True)
     for mac in maclar:
         if mac["ev"] == takim:
@@ -132,6 +138,8 @@ def takimin_maclari(durum, takim):
 
 def yarisma_kisaltmasi(mac):
     """Maçın yarışmasının kısa adı: 'Lig' ya da 'ŞL', 'AL', 'KL'."""
+    if mac.get("tur") == "ulusal":
+        return "Kupa"
     return KUPALAR[mac["kupa"]]["kisa"] if mac.get("tur") == "avrupa" else "Lig"
 
 
@@ -529,6 +537,14 @@ def takimin_fiksturu(durum, takim, adet=5):
                     gelecek.append({"Tarih": kisa_tarih(gun["tarih"]), "Yarışma": "Lig",
                                     "Rakip": dep if ev == takim else ev, "Yer": "İç saha" if ev == takim else "Deplasman",
                                     "tarih": gun["tarih"]})
+        if gun.get("ulusal") and kod in durum.get("ulusal", {}):
+            from oyun.ulusal_kupa import takimin_eslesmesi
+            eslesme = takimin_eslesmesi(durum, kod, gun["ulusal"], takim)
+            if eslesme:
+                ev, dep = eslesme
+                yer = "Tarafsız" if gun["ulusal"] == "final" else ("İç saha" if ev == takim else "Deplasman")
+                gelecek.append({"Tarih": kisa_tarih(gun["tarih"]), "Yarışma": "Kupa",
+                                "Rakip": dep if ev == takim else ev, "Yer": yer, "tarih": gun["tarih"]})
         for kupa, asama, indeks in gun["kupalar"]:
             if kupa != kupa_kodu:
                 continue
@@ -720,6 +736,12 @@ def gunun_maclari(durum, sira):
         maclar = [mac for mac in kupa_maclari(kupa) if mac.get("tarih") == gun["tarih"]]
         if maclar:
             gruplar.append((maclar[0]["etiket"], maclar))
+    if gun.get("ulusal"):
+        from oyun.ulusal_kupa import kupa_maclari as ulusal_maclari
+        for kupa in durum.get("ulusal", {}).values():
+            maclar = [mac for mac in ulusal_maclari(kupa) if mac.get("tarih") == gun["tarih"]]
+            if maclar:
+                gruplar.append((maclar[0]["etiket"], maclar))
     return gruplar
 
 
@@ -753,6 +775,8 @@ def mac_olaylari(sonuc):
         olaylar.append((dakika, tur, ad, takim))
     for dakika, takim, oyuncu_id, ad, hafta in sonuc.get("sakatliklar", []):
         olaylar.append((dakika, "Sakatlık", ad, takim))
+    for dakika, takim, cikan_id, cikan, giren_id, giren in sonuc.get("degisiklikler", []):
+        olaylar.append((dakika, "Değişiklik", f"{giren} ↔ {cikan}", takim))
     olaylar.sort(key=lambda olay: olay[0])
     return olaylar
 
@@ -774,12 +798,14 @@ def mac_istatistik_satirlari(sonuc):
 def oyuncu_puan_satirlari(durum, sonuc, taraf):
     """Bir takımın ilk 11'ini maç puanlarıyla birlikte döndürür. taraf: "ev" ya da "dep" """
     satirlar = []
-    for oyuncu_id in sonuc["ilk11"][taraf]:
+    girenler = sonuc.get("oyuna_girenler", {}).get(taraf, [])
+    for oyuncu_id in sonuc["ilk11"][taraf] + girenler:
         oyuncu = durum["oyuncular"].get(oyuncu_id)
-        if oyuncu is None:
-            continue        # o zamandan beri emekli olmuş
-        satirlar.append({"No": oyuncu["forma_no"], "Oyuncu": oyuncu["ad"], "Mevki": oyuncu["mevki"],
-                         "Reyting": oyuncu["guc"], "Puan": sonuc["puanlar"][oyuncu_id], "id": oyuncu_id})
+        if oyuncu is None or oyuncu_id not in sonuc["puanlar"]:
+            continue        # o zamandan beri emekli olmuş ya da başka kulübe gitmiş
+        satirlar.append({"No": oyuncu["forma_no"], "Oyuncu": ("↑ " if oyuncu_id in girenler else "") + oyuncu["ad"],
+                         "Mevki": oyuncu["mevki"], "Reyting": oyuncu["guc"], "Puan": sonuc["puanlar"][oyuncu_id],
+                         "id": oyuncu_id})
     return satirlar
 
 
@@ -789,7 +815,9 @@ def kadro_satirlari(durum, takim):
     for oyuncu_id in durum["kadrolar"][takim]:
         oyuncu = durum["oyuncular"][oyuncu_id]
         satir = oyuncu_satiri(oyuncu, oyuncu["s"])
-        satir.update({"No": oyuncu["forma_no"], "Avr. Maç": oyuncu["ks"]["mac"], "Avr. Gol": oyuncu["ks"]["gol"]})
+        satir.update({"No": oyuncu["forma_no"], "Avr. Maç": oyuncu["ks"]["mac"], "Avr. Gol": oyuncu["ks"]["gol"],
+                      "Form": form_yazisi(oyuncu.get("form", 0)), "Sözleşme": oyuncu.get("sozlesme", 0) + 1,
+                      "Maaş": maas_yazisi(oyuncu.get("maas", 0)).replace("/yıl", ""), "maas": oyuncu.get("maas", 0)})
         satirlar.append(satir)
     return satirlar
 
@@ -818,6 +846,34 @@ def avrupa_gecmisi_satirlari(durum):
             bilgi = kayit.get(kod, {})
             satir[KUPALAR[kod]["ad"]] = bilgi.get("sampiyon") or "-"
         satirlar.append(satir)
+    return satirlar
+
+
+def ulusal_gecmisi_satirlari(durum):
+    """Ulusal kupaların şampiyonları (en yeni sezon en üstte)."""
+    from oyun.ulusal_kupa import ULUSAL_KUPALAR
+    satirlar = []
+    for kayit in reversed(durum["gecmis"].get("ulusal", [])):
+        satir = {"Sezon": kayit["sezon"]}
+        for kod, ad in ULUSAL_KUPALAR.items():
+            satir[ad] = (kayit.get(kod) or {}).get("sampiyon") or "-"
+        satirlar.append(satir)
+    return satirlar
+
+
+def serbest_oyuncu_satirlari(durum, aranan="", mevki=None, en_az_reyting=0):
+    """Serbest oyuncular (reytinge göre)."""
+    from oyun.sozlesme import piyasa_maasi
+    aranan = aramaya_hazirla(aranan)
+    satirlar = []
+    for o in sorted(durum.get("serbest_oyuncular", []), key=lambda o: -o["guc"]):
+        if o["guc"] < en_az_reyting or (mevki and o["mevki"] != mevki):
+            continue
+        if aranan and eslesme_derecesi(o["ad"], aranan) is None:
+            continue
+        satirlar.append({"Oyuncu": o["ad"], "Mvk": o["mevki"], "Yaş": o["yas"], "Reyting": o["guc"],
+                         "Pot.": o["potansiyel"], "Uyruk": o.get("uyruk") or "-", "Eski kulüp": o.get("eski_takim", ""),
+                         "Maaş beklentisi": maas_yazisi(piyasa_maasi(o["guc"], o["yas"])), "id": o["id"]})
     return satirlar
 
 

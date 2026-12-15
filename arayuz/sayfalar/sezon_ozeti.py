@@ -153,6 +153,7 @@ class SezonOzeti(Sayfa):
         izgara.pack(fill="x", padx=16, pady=(8, 12))
         kayitlar = [(LIGLER[kod]["ad"], sira[0]) for kod, sira in rapor["siralamalar"].items()]
         kayitlar += [(KUPALAR[kod]["ad"], bilgi["sampiyon"]) for kod, bilgi in rapor["kupalar"].items()]
+        kayitlar += [(kupa["ad"], kupa["sampiyon"]) for kupa in self.durum.get("ulusal", {}).values() if kupa["sampiyon"]]
         kayitlar += [(odul["baslik"], odul["ad"] + " · " + odul["takim"]) for odul in rapor["oduller"]]
         for i, (baslik, deger) in enumerate(kayitlar):
             hucre = tk.Frame(izgara, background="#1d1a10")

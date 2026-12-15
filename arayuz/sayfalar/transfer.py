@@ -14,6 +14,7 @@ from oyun import istatistik, transfer
 from oyun.ligler_veri import LIGLER
 from oyun.oyuncu import piyasa_degeri, deger_yazisi
 from oyun.takvim import kisa_tarih
+from oyun.sozlesme import maas_talebi, maas_yazisi, bos_maas, maas_butcesi, toplam_maas, serbest_teklif
 from oyun.veriler import MEVKI_ADLARI
 from arayuz.bilesenler import Tablo, sayfa_basligi, yazi_etiketi, rozet_resmi, temizle
 from arayuz.sayfalar import Sayfa
@@ -36,6 +37,7 @@ class TransferSayfasi(Sayfa):
         self.defter = ttk.Notebook(self)
         self.defter.pack(fill="both", expand=True)
         self.piyasa_kur()
+        self.serbest_kur()
         self.satis_kur()
         self.gelen_kur()
         self.gecmis_kur()
@@ -139,7 +141,12 @@ class TransferSayfasi(Sayfa):
             yazi_etiketi(kutu, str(deger), 12, True, renk="white", zemin=renk).pack(pady=(0, 4))
         onem = {"yildiz": "Kulübünün yıldızı", "as": "İlk 11 oyuncusu", "yedek": "Yedek oyuncu"}[
             transfer.takimdaki_onemi(self.durum, oyuncu)]
-        yazi_etiketi(ic, onem, 9, renk=SOLUK_YAZI).pack(anchor="w", pady=(8, 12))
+        yazi_etiketi(ic, onem, 9, renk=SOLUK_YAZI).pack(anchor="w", pady=(8, 0))
+        if self.benim:
+            talep = maas_talebi(self.durum, oyuncu, self.benim)
+            sigar = talep <= bos_maas(self.durum, self.benim)
+            yazi_etiketi(ic, f"Maaş talebi: {maas_yazisi(talep)}" + ("" if sigar else "  (bütçeyi aşıyor)"), 9,
+                         renk=SOLUK_YAZI if sigar else HATA_RENGI).pack(anchor="w", pady=(2, 12))
 
         yazi_etiketi(ic, "Teklifiniz (M€)", 9, True, renk=SOLUK_YAZI).pack(anchor="w")
         satir = tk.Frame(ic, background=KART_RENGI)
@@ -313,6 +320,7 @@ class TransferSayfasi(Sayfa):
             acik = transfer.transfer_acik_mi(self.durum)
             self.alt_yazi.configure(
                 text=f"{self.benim} · bütçe {deger_yazisi(self.durum['takimlar'][self.benim]['butce'])} · "
+                     f"maaşlar {toplam_maas(self.durum, self.benim):.2f}/{maas_butcesi(self.durum, self.benim):.2f} M€ · "
                      f"kadro {len(self.durum['kadrolar'][self.benim])}/30 · "
                      + ("Transfer dönemi AÇIK" if acik else "Transfer dönemi kapalı (Ağustos, Ocak, sezon arası)"))
         secili = self.defter.index("current")
@@ -321,10 +329,79 @@ class TransferSayfasi(Sayfa):
                 self.piyasayi_doldur()
             self.teklif_panelini_doldur()
         elif secili == 1:
-            self.kadromu_doldur()
+            self.serbestleri_doldur()
         elif secili == 2:
+            self.kadromu_doldur()
+        elif secili == 3:
             self.gelenleri_doldur()
         else:
             self.gecmisi_doldur()
-        if secili != 2:
+        if secili != 3:
             self.gelenleri_doldur()
+
+    # -------------------------------------------------------- serbest oyuncular
+
+    def serbest_kur(self):
+        sekme = ttk.Frame(self.defter, padding=10)
+        self.defter.add(sekme, text="Serbest oyuncular")
+        ttk.Label(sekme, text="Sözleşmesi biten ve kulübü olmayan oyuncular. Bonservis ödemeden, sadece maaşla "
+                              "imzalayabilirsiniz (transfer dönemlerinde).", style="Soluk.TLabel").pack(anchor="w",
+                                                                                                    pady=(0, 6))
+        govde = ttk.Frame(sekme)
+        govde.pack(fill="both", expand=True)
+        self.serbestler = Tablo(govde, ("Oyuncu", "Mvk", "Yaş", "Reyting", "Pot.", "Uyruk", "Eski kulüp",
+                                        "Maaş beklentisi"), {"Oyuncu": 190, "Eski kulüp": 150, "Uyruk": 100},
+                                yukseklik=18, secildi=self.serbest_secildi,
+                                bos_yazi="Şu anda serbest oyuncu yok.\nSözleşmesi biten oyuncular sezon sonunda burada olur.")
+        self.serbestler.sutun_genisligi("Maaş beklentisi", 120)
+        self.serbestler.pack(side="left", fill="both", expand=True)
+        panel = tk.Frame(govde, background=KART_RENGI, width=300)
+        panel.pack(side="left", fill="y", padx=(12, 0))
+        panel.pack_propagate(False)
+        ic = tk.Frame(panel, background=KART_RENGI)
+        ic.pack(fill="both", expand=True, padx=16, pady=14)
+        self.serbest_baslik = yazi_etiketi(ic, "Bir oyuncu seçin", 13, True, wraplength=260, justify="left")
+        self.serbest_baslik.pack(anchor="w")
+        yazi_etiketi(ic, "Süre (yıl)", 9, renk=SOLUK_YAZI).pack(anchor="w", pady=(12, 0))
+        self.serbest_yil = ttk.Spinbox(ic, from_=1, to=5, width=6)
+        self.serbest_yil.set(2)
+        self.serbest_yil.pack(anchor="w")
+        yazi_etiketi(ic, "Yıllık maaş (M€)", 9, renk=SOLUK_YAZI).pack(anchor="w", pady=(8, 0))
+        self.serbest_maas = ttk.Entry(ic, width=12)
+        self.serbest_maas.pack(anchor="w")
+        ttk.Button(ic, text="Sözleşme teklif et", style="Accent.TButton", command=self.serbest_teklif_yap).pack(
+            anchor="w", pady=10)
+        self.serbest_mesaj = yazi_etiketi(ic, "", 10, True, wraplength=260, justify="left")
+        self.serbest_mesaj.pack(anchor="w")
+        self.secili_serbest = None
+
+    def serbestleri_doldur(self):
+        self.serbestler.doldur(istatistik.serbest_oyuncu_satirlari(self.durum)[:400])
+
+    def serbest_secildi(self, satir):
+        self.secili_serbest = satir["id"]
+        self.serbest_baslik.configure(text=f"{satir['Oyuncu']}\n{satir['Mvk']} · {satir['Yaş']} yaş · {satir['Reyting']}")
+        from oyun.sozlesme import serbest_oyuncu_bul
+        oyuncu = serbest_oyuncu_bul(self.durum, satir["id"])
+        if oyuncu and self.benim:
+            self.serbest_maas.delete(0, "end")
+            self.serbest_maas.insert(0, f"{maas_talebi(self.durum, oyuncu, self.benim):.3f}")
+        self.serbest_mesaj.configure(text="")
+
+    def serbest_teklif_yap(self):
+        if self.secili_serbest is None:
+            self.serbest_mesaj.configure(text="Önce bir oyuncu seçin.", foreground=HATA_RENGI)
+            return
+        try:
+            yil, maas = int(self.serbest_yil.get()), float(self.serbest_maas.get().replace(",", "."))
+        except ValueError:
+            self.serbest_mesaj.configure(text="Süre ve maaş için sayı yazın.", foreground=HATA_RENGI)
+            return
+        basarili, mesaj = serbest_teklif(self.durum, self.secili_serbest, yil, maas)
+        self.serbest_mesaj.configure(text=mesaj, foreground=BASARI_RENGI if basarili else HATA_RENGI)
+        self.uyg.bildirim(basarili, mesaj)
+        if basarili:
+            self.uyg.kaydedilmedi = True
+            self.secili_serbest = None
+            self.serbestleri_doldur()
+            self.uyg.ust_cubugu_yenile()

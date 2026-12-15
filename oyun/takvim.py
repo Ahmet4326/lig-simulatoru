@@ -3,6 +3,7 @@
 # Sezon takvimi. Sezon, sırayla oynanan "günlerden" oluşur:
 #   - hafta sonu günleri: bütün liglerin o haftaki maçları
 #   - Avrupa günleri: Şampiyonlar Ligi, Avrupa Ligi ve Konferans Ligi maçları
+#   - ulusal kupa günleri (salı): Türkiye Kupası, FA Cup... turları
 # Ligler farklı sayıda hafta sürse de (34 ya da 38) hepsi aynı hafta sonu biter.
 # Milli maç aralarında lig oynanmaz.
 # =============================================================================
@@ -24,6 +25,9 @@ AVRUPA_PLANI = (
     (29, "ceyrek", 0), (30, "ceyrek", 1),
     (32, "yari", 0), (33, "yari", 1),
 )
+
+# Ulusal kupa turları: hangi hafta sonundan sonraki salı oynanacağı (final son haftadan önceki salı)
+ULUSAL_PLANI = ((6, "on_eleme"), (13, "son16"), (20, "ceyrek"), (27, "yari"))
 
 ASAMA_ADLARI = {"lig": "Lig aşaması", "playoff": "Play-off", "son16": "Son 16", "ceyrek": "Çeyrek final",
                 "yari": "Yarı final", "final": "Final"}
@@ -65,9 +69,16 @@ def takvim_olustur(yil, lig_hafta_sayilari, kupa_lig_maclari):
                 continue
             avrupa.setdefault(sira, []).append([kod, asama, indeks])
 
+    ulusal = dict(ULUSAL_PLANI)
+    ulusal[son - 1] = "final"
+
     takvim = []
     for sira, gun in enumerate(gunler):
         takvim.append(gun)
+        if sira in ulusal:
+            sali = cumartesiler[sira] + timedelta(days=3)
+            takvim.append({"tarih": sali.isoformat(), "tur": "ulusal", "ligler": {}, "kupalar": [],
+                           "ulusal": ulusal[sira]})
         if sira in avrupa:
             carsamba = cumartesiler[sira] + timedelta(days=4)
             takvim.append({"tarih": carsamba.isoformat(), "tur": "avrupa", "ligler": {}, "kupalar": avrupa[sira]})

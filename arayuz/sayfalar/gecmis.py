@@ -8,6 +8,7 @@ from tkinter import ttk
 
 from oyun import istatistik
 from oyun.ligler_veri import KUPALAR, KUPA_SIRASI
+from oyun.ulusal_kupa import ULUSAL_KUPALAR
 from arayuz.bilesenler import Tablo, sayfa_basligi
 from arayuz.sayfalar import Sayfa
 from arayuz.sayfalar.puan_durumu import lig_secici
@@ -42,6 +43,14 @@ class GecmisSayfasi(Sayfa):
         self.avrupa.pack(fill="both", expand=True)
 
         sekme = ttk.Frame(self.defter, padding=10)
+        self.defter.add(sekme, text="Ulusal kupalar")
+        sutunlar = ("Sezon",) + tuple(ULUSAL_KUPALAR.values())
+        self.ulusal = Tablo(sekme, sutunlar, {ad: 150 for ad in sutunlar[1:]}, yukseklik=18,
+                            bos_yazi="İlk sezon bitince burada görünecek")
+        self.ulusal.sutun_genisligi("Sezon", 80)
+        self.ulusal.pack(fill="both", expand=True)
+
+        sekme = ttk.Frame(self.defter, padding=10)
         self.defter.add(sekme, text="Bireysel ödüller")
         self.oduller = Tablo(sekme, ODUL_SUTUNLARI, {ad: 300 for ad in ODUL_SUTUNLARI[1:]}, yukseklik=18,
                              bos_yazi="İlk sezon bitince burada görünecek")
@@ -62,5 +71,6 @@ class GecmisSayfasi(Sayfa):
         kod = self.lig_kodlari[self.lig.get()]
         self.ligler.doldur(istatistik.gecmis_satirlari(self.durum, kod))
         self.avrupa.doldur(istatistik.avrupa_gecmisi_satirlari(self.durum))
+        self.ulusal.doldur(istatistik.ulusal_gecmisi_satirlari(self.durum))
         self.oduller.doldur(istatistik.odul_gecmisi_satirlari(self.durum))
         self.emekliler.doldur(istatistik.emekli_satirlari(self.durum, 70)[:500])

@@ -175,7 +175,8 @@ def istatistikleri_isle(durum, sonuc):
 
     for taraf, yedigi_gol in (("ev", sonuc["dep_gol"]), ("dep", sonuc["ev_gol"])):
         takim = sonuc[taraf]
-        oynayanlar = sonuc["ilk11"][taraf]
+        # Oynayanlar: ilk 11 + sonradan oyuna girenler (canlı oynanan maçlarda)
+        oynayanlar = sonuc["ilk11"][taraf] + sonuc.get("oyuna_girenler", {}).get(taraf, [])
 
         # 1) Cezalı olup bu maçı kaçıran oyuncunun cezası bir maç azalır
         for oyuncu_id in durum["kadrolar"][takim]:
@@ -225,7 +226,7 @@ def avrupa_istatistiklerini_isle(durum, sonuc):
     Avrupa cezası getirir."""
     oyuncular = durum["oyuncular"]
     for taraf in ("ev", "dep"):
-        oynayanlar = sonuc["ilk11"][taraf]
+        oynayanlar = sonuc["ilk11"][taraf] + sonuc.get("oyuna_girenler", {}).get(taraf, [])
         for oyuncu_id in durum["kadrolar"][sonuc[taraf]]:
             oyuncu = oyuncular[oyuncu_id]
             if oyuncu.get("aceza", 0) > 0 and oyuncu_id not in oynayanlar:

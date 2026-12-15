@@ -124,6 +124,11 @@ def oyuncu_ekle(durum, oyuncu):
                          "avrupa_mac": 0, "avrupa_gol": 0, "kupalar": []}
     oyuncu["s"] = bos_oyuncu_istat()    # sezon lig istatistikleri
     oyuncu["ks"] = bos_avrupa_istat()   # sezon Avrupa istatistikleri
+    oyuncu["form"] = 0.0                # son maçlardaki puanlara göre form (-2 ile +2)
+    oyuncu["formlar"] = []
+    if "sozlesme" not in oyuncu:
+        from oyun.sozlesme import sozlesme_ver
+        sozlesme_ver(oyuncu, durum["sezon"])
     durum["oyuncular"][oyuncu_id] = oyuncu
     return oyuncu_id
 
