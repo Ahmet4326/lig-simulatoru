@@ -163,7 +163,7 @@ def mac_detay_penceresi(ana, durum, sonuc, oyuncu_ac=None):
 
 # ------------------------------------------------------------ canlı maç
 
-OLAY_SIMGELERI = {"GOL": "⚽", "Sarı": "🟨", "Kırmızı": "🟥", "İkinci sarı": "🟥", "Sakatlık": "✚"}
+OLAY_SIMGELERI = {"GOL": "⚽", "Sakatlık": "✚"}
 HIZLAR = {"Yavaş": 140, "Normal": 70, "Hızlı": 25}      # bir dakikanın kaç milisaniye süreceği
 
 
@@ -211,6 +211,8 @@ class CanliMac:
         self.akis.tag_configure("gol_dep", foreground=renkler["dep"]["vurgu"], font=(KALIN_YAZI_TIPI, 12))
         self.akis.tag_configure("bilgi", foreground=ALTIN, font=(KALIN_YAZI_TIPI, 10))
         self.akis.tag_configure("normal", foreground="#d0d0d0")
+        self.akis.tag_configure("kart_sari", foreground="#f2c12e", font=(KALIN_YAZI_TIPI, 12))
+        self.akis.tag_configure("kart_kirmizi", foreground="#e03131", font=(KALIN_YAZI_TIPI, 12))
         self.akis.configure(state="disabled")
 
         self.alt_cubuk = ttk.Frame(zemin)
@@ -236,7 +238,22 @@ class CanliMac:
             dakika, tur, aciklama, takim = self.olaylar[self.sira]
             self.sira += 1
             taraf = "ev" if takim == self.sonuc["ev"] else "dep"
-            simge = OLAY_SIMGELERI.get(tur, "•")
+            simge = OLAY_SIMGELERI.get(tur, "")
+            if tur.startswith("Kırmızı") or tur == "Sarı":
+                # Kart emojileri tkinter'da çizilemiyor; renkli kare kullanıyorum
+                self.akis.configure(state="normal")
+                self.akis.insert("end", f"{dakika}'".rjust(5) + "   ", "dakika")
+                self.akis.insert("end", "■  ", "kart_sari" if tur == "Sarı" else "kart_kirmizi")
+                if tur == "Sarı":
+                    metin = f"{aciklama} ({takim}) sarı kart gördü."
+                elif tur == "Kırmızı":
+                    metin = f"{aciklama} ({takim}) kırmızı kartla oyundan atıldı!"
+                else:
+                    metin = f"{aciklama} ({takim}) ikinci sarı karttan kırmızı kartla oyundan atıldı!"
+                self.akis.insert("end", metin + "\n", "normal")
+                self.akis.see("end")
+                self.akis.configure(state="disabled")
+                continue
             if tur == "GOL":
                 if taraf == "ev":
                     self.ev_gol += 1
@@ -245,12 +262,8 @@ class CanliMac:
                 self.skor.configure(text=f"{self.ev_gol}  -  {self.dep_gol}")
                 self.yaz(f"{dakika}'", f"{simge}  GOOOL! {takim}: {aciklama}   [{self.ev_gol}-{self.dep_gol}]",
                          "gol_" + taraf)
-            elif tur == "Sakatlık":
-                self.yaz(f"{dakika}'", f"{simge}  {aciklama} ({takim}) sakatlandı ve oyuna devam edemiyor.")
-            elif tur == "Sarı":
-                self.yaz(f"{dakika}'", f"{simge}  {aciklama} ({takim}) sarı kart gördü.")
             else:
-                self.yaz(f"{dakika}'", f"{simge}  {aciklama} ({takim}) kırmızı kartla oyundan atıldı!")
+                self.yaz(f"{dakika}'", f"{simge}  {aciklama} ({takim}) sakatlandı ve oyuna devam edemiyor.")
 
     def ilerle(self):
         self.dakika += 1

@@ -212,6 +212,7 @@ def kadro_uret(takim_adi, takim_gucu, kullanilan_isimler, havuz="tr", ulke="Tür
     en sondakiler genç olur. Büyük kulüplerde bir iki yıldız oyuncu çıkabilir.
     Döndürür: oyuncu sözlüklerinin listesi (forma numarası verilmemiş)"""
     kadro = []
+    soyadlari = set()           # aynı takımda aynı soyadı olmasın
     for mevki in MEVKILER:
         for sira in range(KADRO_HEDEF[mevki]):
             if sira < AS_SAYISI[mevki]:
@@ -227,7 +228,8 @@ def kadro_uret(takim_adi, takim_gucu, kullanilan_isimler, havuz="tr", ulke="Tür
                 yas = random.randint(17, 21)
             oyuncu_havuzu, uyruk = oyuncu_kimligi_sec(havuz, ulke, yabanci_orani)
             guc = sinirla(guc)
-            kadro.append({"ad": isim_uret(kullanilan_isimler, oyuncu_havuzu), "mevki": mevki, "guc": guc,
+            kadro.append({"ad": isim_uret(kullanilan_isimler, oyuncu_havuzu, takim_soyadlari=soyadlari),
+                          "mevki": mevki, "guc": guc,
                           "yas": yas, "uyruk": uyruk, "potansiyel": potansiyel_hesapla(guc, yas)})
     return kadro
 
@@ -239,12 +241,13 @@ def kadro_tamamla(gercek_oyuncular, takim_gucu, kullanilan_isimler, havuz="tr", 
     Döndürür: oyuncu sözlüklerinin listesi"""
     kadro = [dict(oyuncu) for oyuncu in gercek_oyuncular]
     yedek_gucu = takim_gucu - 8
+    soyadlari = {oyuncu["ad"].split()[-1] for oyuncu in kadro}
     for mevki in MEVKILER:
         eksik = KADRO_EN_AZ[mevki] - sum(1 for oyuncu in kadro if oyuncu["mevki"] == mevki)
         for i in range(eksik):
             yas = random.randint(18, 33)
             guc = sinirla(yedek_gucu + random.randint(-6, 6))
-            kadro.append({"ad": isim_uret(kullanilan_isimler, havuz), "mevki": mevki, "guc": guc, "yas": yas,
+            kadro.append({"ad": isim_uret(kullanilan_isimler, havuz, takim_soyadlari=soyadlari), "mevki": mevki, "guc": guc, "yas": yas,
                           "uyruk": ulke})
     for oyuncu in kadro:
         oyuncu.setdefault("potansiyel", potansiyel_hesapla(oyuncu["guc"], oyuncu["yas"]))

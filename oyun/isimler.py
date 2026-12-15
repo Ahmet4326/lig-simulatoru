@@ -212,7 +212,11 @@ YASAKLI_ISIMLER = {
 }
 
 
-def isim_uret(kullanilan_isimler, havuz="tr", adlar=None, soyadlar=None):
+def soyadi(isim):
+    return isim.split()[-1]
+
+
+def isim_uret(kullanilan_isimler, havuz="tr", adlar=None, soyadlar=None, takim_soyadlari=None):
     """Havuzdan rastgele bir ad + soyad üretir. Aynı isim iki kez olmasın diye
     kullanılan isimleri bir kümede (set) tutuyorum.
 
@@ -220,14 +224,22 @@ def isim_uret(kullanilan_isimler, havuz="tr", adlar=None, soyadlar=None):
         kullanilan_isimler : oyundaki bütün isimler (küme), yeni isim buna eklenir
         havuz              : HAVUZLAR sözlüğündeki ülke grubu ("tr", "en", ...)
         adlar, soyadlar    : verilirse havuz yerine bu listeler kullanılır
+        takim_soyadlari    : takımdaki oyuncuların soyadları (küme). Verilirse aynı takımda
+                             aynı soyadı olmamasına çalışılır (sahada iki "Georgiou" garip duruyor)
     """
     adlar = adlar or HAVUZLAR[havuz]["adlar"]
     soyadlar = soyadlar or HAVUZLAR[havuz]["soyadlar"]
     for deneme in range(200):
         isim = random.choice(adlar) + " " + random.choice(soyadlar)
-        if isim not in kullanilan_isimler and isim not in YASAKLI_ISIMLER:
-            kullanilan_isimler.add(isim)
-            return isim
+        if isim in kullanilan_isimler or isim in YASAKLI_ISIMLER:
+            continue
+        # İlk denemelerde takımda olmayan bir soyadı aranır; bulunamazsa tekrar kabul edilir
+        if takim_soyadlari is not None and deneme < 150 and soyadi(isim) in takim_soyadlari:
+            continue
+        kullanilan_isimler.add(isim)
+        if takim_soyadlari is not None:
+            takim_soyadlari.add(soyadi(isim))
+        return isim
     # Bütün birleşimler tükendiyse (çok küçük havuz) sona harf ekleyerek ayırt et
     isim = random.choice(adlar) + " " + random.choice(soyadlar) + " " + random.choice("ABCDEFGHJKLMNPRST") + "."
     kullanilan_isimler.add(isim)

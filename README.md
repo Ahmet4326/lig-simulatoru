@@ -9,9 +9,25 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 > tactics, transfers and job offers, or just watch every league play out. The game engine is pure
 > Python with no UI code, and it is covered by unit tests.
 
-<!-- Ekran görüntüleri: docs/ klasörüne ekleyip aşağıdaki satırları açın -->
-<!-- ![Ana sayfa](docs/ana_sayfa.png) -->
-<!-- ![Maç detayı](docs/mac_detayi.png) -->
+![Ana sayfa](docs/ana.png)
+
+## Ekran görüntüleri
+
+| Maç detayı | Canlı maç |
+|---|---|
+| ![Maç detayı](docs/mac_detayi.png) | ![Canlı maç](docs/canli_mac.png) |
+
+| Avrupa kupası eleme ağacı | Puan durumu |
+|---|---|
+| ![Avrupa](docs/avrupa.png) | ![Puan durumu](docs/puan.png) |
+
+| Kadro ve taktik | Transfer piyasası |
+|---|---|
+| ![Kadro](docs/kadro.png) | ![Transfer](docs/transfer.png) |
+
+| Kulüp sayfası | Kulüp seçimi |
+|---|---|
+| ![Kulüpler](docs/kulupler.png) | ![Kulüp seçimi](docs/kulup_secimi.png) |
 
 ## Özellikler
 
