@@ -1,0 +1,138 @@
+# Lig Simülatörü — Avrupa futbolu menajerlik oyunu
+
+Python ve tkinter ile yazılmış bir futbol menajerlik / lig simülasyonu masaüstü oyunu.
+Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu süren bir kariyer modu var.
+
+> **English summary:** A desktop football-management game written in Python (tkinter + matplotlib).
+> It simulates 8 European leagues and the three UEFA-style cups (36-team league phase, play-offs,
+> two-legged knockouts, extra time and penalties). You can manage a club with board objectives,
+> tactics, transfers and job offers, or just watch every league play out. The game engine is pure
+> Python with no UI code, and it is covered by unit tests.
+
+<!-- Ekran görüntüleri: docs/ klasörüne ekleyip aşağıdaki satırları açın -->
+<!-- ![Ana sayfa](docs/ana_sayfa.png) -->
+<!-- ![Maç detayı](docs/mac_detayi.png) -->
+
+## Özellikler
+
+**Ligler**
+- Süper Lig, Premier Lig, La Liga, Serie A, Bundesliga, Ligue 1, Liga Portugal ve Eredivisie.
+- Her ligin kendi Avrupa kontenjanı ve küme düşme sayısı var. Düşen kulüplerin yerine alt ligden takımlar çıkar.
+- Süper Lig'de puan eşitliğinde önce ikili averaja bakılır.
+- Bütün ligler aynı takvimde oynanır: hafta sonları lig maçları, hafta içi Avrupa geceleri, milli maç araları.
+
+**Avrupa kupaları** (UEFA'nın 2024'ten beri kullandığı biçime benzer)
+- Şampiyonlar Ligi, Avrupa Ligi ve Konferans Ligi.
+- 36 takımlı tek tablo halinde lig aşaması. Aynı ülkenin takımları mümkün olduğunca eşleşmez.
+- Lig aşamasından sonra:
+  - 1-8. sıradakiler son 16'ya çıkar.
+  - 9-24. sıradakiler play-off oynar.
+  - 25-36. sıradakiler elenir.
+- Eleme turları rövanşlı oynanır. Toplam skor eşitse rövanşta uzatma, o da eşitse penaltılar oynanır.
+- Final tarafsız sahada tek maçtır.
+- Katılım, galibiyet ve tur atlama için para ödülleri var.
+
+**Kariyer modu**
+- Yönetim her sezon bir hedef koyar: şampiyonluk, Avrupa, üst yarı ya da ligde kalmak.
+- Yönetimin güveni her maçtan sonra değişir. Güven tükenirse ya da takım küme düşerse kovulursunuz ve daha küçük kulüplerden iş teklifi alırsınız. Başarılı sezonlardan sonra büyük kulüplerden teklif gelir.
+- Gelen kutusunda maç sonuçları, sakatlıklar, yönetim uyarıları, transfer teklifleri ve kupa haberleri toplanır.
+- Taktik ekranında dizilişi (6 seçenek), oyun anlayışını (defansif / dengeli / hücum) ve kendi ilk 11'inizi belirlersiniz.
+- Maçlarınızı dakika dakika "canlı" izleyebilirsiniz.
+
+**Transfer**
+- Transfer dönemleri Ağustos, Ocak ve sezon arasıdır.
+- Oyuncunun piyasa değeri reytingine, yaşına ve potansiyeline göre hesaplanır.
+- Satıcı kulüp teklifi oyuncunun kulüpteki önemine göre (yıldız / ilk 11 / yedek) değerlendirir. Aynı teklifi aynı gün tekrarlamak sonucu değiştirmez.
+- Yapay zekâ kulüpler kendi aralarında transfer yapar ve sizin oyuncularınıza teklif gönderir.
+
+**Uzun kariyer**
+- Oyuncular yaşa ve maç performansına göre gelişir ya da geriler.
+- Yaşlı oyuncular emekli olur, altyapıdan genç oyuncular gelir.
+- Teknik direktörler kovulur ve yerlerine yenileri gelir.
+- Her sezonun sonunda Altın Top, Yılın Genç Oyuncusu ve Altın Ayakkabı ödülleri verilir.
+- Bütün şampiyonlar, krallar ve ödüller sezon sezon kaydedilir.
+
+**Arayüz**
+- Koyu tema ve kulüp logoları ya da kulüp renklerinde rozetler.
+- Tablolar başlığa tıklanınca sıralanır.
+- Oyuncu ve kulüp aramasında yazdıkça öneri çıkar.
+- Maç detayında şunlar var:
+  - Saha üzerinde ilk 11'ler ve oyuncu puanları.
+  - İstatistik karşılaştırması.
+  - Olayların zaman çizelgesi.
+- Grafikler: sıralama değişimi, form, gol dağılımı ve lig ortalamasıyla karşılaştırma.
+
+## Kurulum ve çalıştırma
+
+Python 3.10 veya daha yeni bir sürüm gerekir.
+
+```bash
+pip install -r requirements.txt
+python main.py
+```
+
+Kısayollar:
+- **Boşluk:** bir sonraki güne geçer.
+- **Ctrl+S:** oyunu kaydeder.
+
+Kayıtlar `Belgeler/Lig Simülatörü` klasörüne yazılır. Her sezonun sonunda oyun ayrıca otomatik olarak kaydedilir.
+
+### Testler
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+### Tek dosyalık .exe (Windows)
+
+```bash
+pip install pyinstaller
+pyinstaller lig_simulatoru.spec
+```
+
+Çıktı `dist/Lig_Simulatoru.exe` dosyasıdır.
+
+## Proje yapısı
+
+```
+main.py                 giriş noktası
+oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
+  ligler_veri.py        ligler, kulüpler, Avrupa kupaları ve ödülleri
+  mac_motoru.py         tek bir maçın simülasyonu (goller, kartlar, sakatlıklar, puanlar)
+  lig.py                fikstür, puan tablosu, ikili averaj
+  kupa.py               Avrupa kupaları: lig aşaması, play-off, eleme ağacı, final
+  takvim.py             sezon takvimi (hafta sonları, Avrupa geceleri, milli aralar)
+  sezon.py              oyunun kurulması, gün gün ilerleme, sezon sonu, gelişim, kayıt
+  kariyer.py            menajer, yönetimin hedefi ve güveni, kovulma, iş teklifleri
+  transfer.py           transfer piyasası ve yapay zekâ transferleri
+  hoca.py               teknik direktörler ve hoca değişiklikleri
+  oyuncu.py             oyuncu üretimi, piyasa değeri, ilk 11 seçimi
+  isimler.py            ülkelere göre isim havuzları
+  istatistik.py         ekranlarda gösterilen bütün tablolar ve sıralamalar
+  finans.py             bütçeler ve ödüller
+arayuz/                 tkinter arayüzü
+  uygulama.py           ana pencere, üst çubuk, menü, simülasyon düğmeleri
+  baslangic.py          açılış ekranı ve kulüp seçimi
+  mac_detay.py          maç detayı ve canlı maç penceresi
+  saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
+  sayfalar/             ana sayfa, kadro, transfer, puan durumu, Avrupa, ...
+veri/                   Süper Lig kadroları ve teknik direktörler (CSV), logolar
+tests/                  birim testleri (unittest)
+```
+
+## Maç motoru nasıl çalışıyor?
+
+Her takımın maçta 10 tehlikeli atağı olduğu varsayılır. Bir atağın gole dönme olasılığı birkaç şeye bağlıdır:
+- hücum gücü ile rakibin savunma gücü arasındaki fark (güçler eşitse %13),
+- ev sahibi avantajı,
+- teknik direktörün reytingi,
+- oyun anlayışı (defansif / dengeli / hücum).
+
+Goller, asistler ve kartlar oyuncuların mevkisine göre ağırlıklı olarak dağıtılır. Maç puanları gol, asist, kart ve takımın sonucuna göre hesaplanır. Kupa maçlarında gerekirse 30 dakikalık uzatma ve penaltı atışları oynanır.
+
+## Veriler hakkında
+
+- `veri/kadrolar.csv`: Süper Lig kulüplerinin kadroları. Bu dosyadaki oyuncu reytingleri tahminidir.
+- `veri/teknik_direktorler.csv`: Süper Lig kulüplerinin teknik direktörleri.
+- Diğer liglerin kadroları ve oyuncu isimleri oyun her başladığında ülkelere göre isim havuzlarından **üretilir**. Bu isimler gerçek kişileri temsil etmez.
+- Kulüp adları ve logoları kulüplerin kendilerine aittir. Bu proje ticari olmayan, eğitim amaçlı bir çalışmadır.
