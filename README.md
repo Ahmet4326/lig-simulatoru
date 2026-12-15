@@ -132,7 +132,8 @@ arayuz/                 tkinter arayüzü
   mac_detay.py          maç detayı ve canlı maç penceresi
   saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
   sayfalar/             ana sayfa, kadro, transfer, puan durumu, Avrupa, ...
-veri/                   Süper Lig kadroları ve teknik direktörler (CSV), logolar
+araclar/                gerçek kadroları ve logoları Wikipedia/Wikidata'dan indiren araç
+veri/                   kadrolar ve teknik direktörler (CSV), kulüp logoları
 tests/                  birim testleri (unittest)
 ```
 
@@ -148,7 +149,20 @@ Goller, asistler ve kartlar oyuncuların mevkisine göre ağırlıklı olarak da
 
 ## Veriler hakkında
 
-- `veri/kadrolar.csv`: Süper Lig kulüplerinin kadroları. Bu dosyadaki oyuncu reytingleri tahminidir.
-- `veri/teknik_direktorler.csv`: Süper Lig kulüplerinin teknik direktörleri.
-- Diğer liglerin kadroları ve oyuncu isimleri oyun her başladığında ülkelere göre isim havuzlarından **üretilir**. Bu isimler gerçek kişileri temsil etmez.
-- Kulüp adları ve logoları kulüplerin kendilerine aittir. Bu proje ticari olmayan, eğitim amaçlı bir çalışmadır.
+- `veri/kadrolar.csv`: 8 lig, alt ligler ve diğer Avrupa kulüplerinin gerçek kadroları (yaklaşık 7.700 oyuncu).
+  - Süper Lig kadroları ve reytingleri elle hazırlandı.
+  - Diğer kulüplerin kadroları, forma numaraları ve uyrukları İngilizce Wikipedia'daki kulüp sayfalarından, yaşları Wikidata'dan alındı.
+  - Açık bir kaynakta oyuncu reytingi olmadığı için reytingler **tahminidir**. Tanınmış oyunculara elle reyting verildi; diğerleri kulübün gücü, oyuncunun yaşı ve forma numarasına göre hesaplandı.
+- `veri/logolar/`: kulüp logoları (Wikipedia'daki kulüp sayfalarından).
+- `veri/teknik_direktorler.csv`: Süper Lig kulüplerinin teknik direktörleri. Diğer kulüplerin hocaları oyunda üretilir.
+- Altyapıdan gelen gençler ve kadrosu bulunamayan birkaç kulübün oyuncuları ülkelere göre isim havuzlarından üretilir. Bu isimler gerçek kişileri temsil etmez.
+
+Verileri güncellemek için (internet gerekir, indirilenler `araclar/onbellek/` klasöründe saklanır):
+
+```bash
+python -m araclar.veri_guncelle            # kadrolar ve logolar
+python -m araclar.veri_guncelle --kadro    # sadece kadrolar
+```
+
+Wikipedia ve Wikidata içerikleri [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ve CC0 lisanslıdır.
+Kulüp adları ve logoları kulüplerin kendilerine aittir. Bu proje ticari olmayan, eğitim amaçlı bir çalışmadır.

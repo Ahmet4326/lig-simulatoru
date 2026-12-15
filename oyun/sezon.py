@@ -137,13 +137,16 @@ def yeni_oyun(veri_klasoru, menajer_adi=None, takim=None):
                        gercek_kadrolar.get(ad), kullanilan_isimler)
         durum["ligler"][kod] = {"ad": lig["ad"], "takimlar": [ad for ad, guc, r1, r2 in lig["takimlar"]]}
         durum["alt_ligler"][kod] = [ad for ad, guc, r1, r2 in lig["alt_lig"]]
+        # Alt lig kulüplerinin gerçek kadroları, ligi yükselince kullanılmak üzere saklanır
+        durum.setdefault("alt_lig_kadrolari", {}).update(
+            {ad: gercek_kadrolar[ad] for ad, guc, r1, r2 in lig["alt_lig"] if ad in gercek_kadrolar})
     for ad, ulke, havuz, guc, renk1, renk2 in DIGER_KULUPLER:
         takim_ekle(durum, ad, guc, (renk1, renk2), None, ulke, havuz, 0.3, gercek_kadrolar.get(ad),
                    kullanilan_isimler, diger=True)
 
     # CSV'de yazılan takım adı oyunda yoksa (yazım hatası vb.) kullanıcıyı uyar
     for ad in gercek_kadrolar:
-        if ad not in durum["takimlar"]:
+        if ad not in durum["takimlar"] and ad not in durum["alt_lig_kadrolari"]:
             uyarilar.append("kadrolar.csv: '" + ad + "' oyunda yok, oyuncuları kullanılmadı.")
 
     hocalari_kur(durum, os.path.join(veri_klasoru, HOCA_DOSYASI), kullanilan_isimler)
@@ -740,8 +743,13 @@ def lig_degisiklikleri(durum):
             if takim not in durum["takimlar"]:
                 guc, renkler = veri[takim]
                 bilgi = LIGLER[kod]
+                # Alt ligin gerçek kadrosu varsa o kullanılır (aradan geçen yıllar kadar yaşlanmış olarak)
+                gercek = durum.get("alt_lig_kadrolari", {}).pop(takim, None)
+                if gercek:
+                    gecen_yil = durum["sezon"] - BASLANGIC_SEZONU
+                    gercek = [dict(o, yas=min(40, o["yas"] + gecen_yil)) for o in gercek]
                 takim_ekle(durum, takim, guc, renkler, kod, bilgi["ulke"], bilgi["havuz"], bilgi["yabanci_orani"],
-                           None, kullanilan_isimler)
+                           gercek, kullanilan_isimler)
                 durum["hocalar"][takim] = hoca_uret(kullanilan_isimler, bilgi["havuz"], bilgi["ulke"],
                                                     durum["takimlar"][takim]["guc"])
                 durum["dizilisler"][takim] = hoca_dizilisi(durum["hocalar"][takim])

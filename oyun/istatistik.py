@@ -43,6 +43,12 @@ def aramaya_hazirla(metin):
     return "".join(SADE_HARFLER.get(harf, harf) for harf in kucuk_harfe_cevir(metin.strip()))
 
 
+def logo_dosya_adi(takim):
+    """Kulübün logo dosyasının adı: 'Bayern München' -> 'bayern_munchen.png', 'Bodø/Glimt' -> 'bodo_glimt.png'"""
+    import re
+    return re.sub(r"[^a-z0-9]+", "_", aramaya_hazirla(takim)).strip("_") + ".png"
+
+
 def eslesme_derecesi(ad, aranan):
     """Aranan metin isme ne kadar iyi uyuyor?
     0: isim bununla başlıyor, 1: bir kelimesi (ör. soyadı) bununla başlıyor,

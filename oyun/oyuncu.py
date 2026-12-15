@@ -83,8 +83,12 @@ def kadrolari_yukle(dosya):
                 if not 16 <= yas <= 40:
                     yas = random.randint(20, 32)
 
-                kadrolar.setdefault(takim, []).append({"ad": ad, "mevki": mevki, "guc": guc, "yas": yas,
-                                                       "uyruk": satirdan_oku(satir, "uyruk")})
+                oyuncu = {"ad": ad, "mevki": mevki, "guc": guc, "yas": yas, "uyruk": satirdan_oku(satir, "uyruk")}
+                # İsteğe bağlı "no" sütunu: oyuncunun gerçek forma numarası
+                no = satirdan_oku(satir, "no")
+                if no.isdigit() and 1 <= int(no) <= 99:
+                    oyuncu["forma_no"] = int(no)
+                kadrolar.setdefault(takim, []).append(oyuncu)
     except FileNotFoundError:
         uyarilar.append(f"'{dosya}' bulunamadı, bütün kadrolar otomatik üretilecek.")
     except (OSError, UnicodeDecodeError, csv.Error) as hata:
@@ -255,10 +259,23 @@ def kadro_tamamla(gercek_oyuncular, takim_gucu, kullanilan_isimler, havuz="tr", 
 
 
 def forma_numaralarini_ver(kadro, takim_adi):
-    """Forma numaraları: önce kaleciler, sonra defans, orta saha, forvet (1'den başlayarak)."""
+    """Forma numaraları. Gerçek numarası bilinen oyuncular kendi numarasını giyer (aynı numara
+    iki kez varsa ikincisi değiştirilir); diğerlerine boştaki en küçük numaralar sırayla verilir:
+    önce kaleciler, sonra defans, orta saha, forvet."""
     kadro.sort(key=lambda oyuncu: (MEVKILER.index(oyuncu["mevki"]), -oyuncu["guc"]))
-    for numara, oyuncu in enumerate(kadro, start=1):
-        oyuncu["forma_no"] = numara
+    kullanilan = set()
+    for oyuncu in kadro:
+        if oyuncu.get("forma_no") and oyuncu["forma_no"] not in kullanilan:
+            kullanilan.add(oyuncu["forma_no"])
+        else:
+            oyuncu["forma_no"] = None
+    numara = 1
+    for oyuncu in kadro:
+        if oyuncu["forma_no"] is None:
+            while numara in kullanilan:
+                numara += 1
+            oyuncu["forma_no"] = numara
+            kullanilan.add(numara)
         oyuncu["takim"] = takim_adi
     return kadro
 

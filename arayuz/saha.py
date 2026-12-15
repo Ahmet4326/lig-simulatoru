@@ -14,7 +14,7 @@ import os
 
 from matplotlib.patches import Arc, Circle, Rectangle
 
-from oyun.istatistik import ISTATISTIK_ADLARI, mac_istatistik_satirlari, aramaya_hazirla
+from oyun.istatistik import ISTATISTIK_ADLARI, mac_istatistik_satirlari, logo_dosya_adi
 from oyun.veriler import MEVKILER, VARSAYILAN_RENKLER
 from arayuz.yollar import LOGO_KLASORU
 
@@ -22,7 +22,7 @@ from arayuz.yollar import LOGO_KLASORU
 def logo_dosyasi(takim):
     """Takımın logo dosyasının yolu: 'Fenerbahçe' -> veri/logolar/fenerbahce.png
     Logo yoksa None döndürür (o zaman kulüp renklerinde rozet çizilir)."""
-    yol = os.path.join(LOGO_KLASORU, aramaya_hazirla(takim).replace(" ", "_") + ".png")
+    yol = os.path.join(LOGO_KLASORU, logo_dosya_adi(takim))
     return yol if os.path.exists(yol) else None
 
 
