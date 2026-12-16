@@ -15,7 +15,7 @@ from oyun.oyuncu import deger_yazisi
 from oyun.veriler import MEVKI_ADLARI
 from arayuz.bilesenler import Tablo, sayfa_basligi, yazi_etiketi, temizle
 from arayuz.sayfalar import Sayfa
-from arayuz.tema import KART_RENGI, SOLUK_YAZI, ALTIN, BASARI_RENGI, HATA_RENGI, VURGU, KALIN_YAZI_TIPI
+from arayuz.tema import KART_RENGI, SOLUK_YAZI, ALTIN, BASARI_RENGI, HATA_RENGI, VURGU
 from arayuz.yuzler import yuz_resmi
 
 SEVIYE_ACIKLAMASI = {
