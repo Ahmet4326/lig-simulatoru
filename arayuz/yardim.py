@@ -23,7 +23,8 @@ ADIMLAR = (
      "'Ayı oyna' ve 'Sezonu bitir' hızlı simülasyon yapar."),
     ("4. Maçı yönetin",
      "Maç gününde önce maç öncesi ekranı açılır: rakibi inceleyin, taktiğinizi seçin ve 'Maça çık'a basın. "
-     "Maç 3D olarak oynanır. Sağdaki panelden oyuncu değiştirebilir (5 hak), oyun anlayışını değiştirebilirsiniz. "
+     "Maç 3D olarak oynanır; sahnenin sağ üstündeki düğmelerden kamerayı (Otomatik, Geniş, Yakın, Taktik) seçebilirsiniz. "
+     "Sağdaki panelden oyuncu değiştirebilir (5 hak), oyun anlayışını değiştirebilirsiniz. "
      "Devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur."),
     ("5. Transfer ve sözleşmeler",
      "Transfer dönemleri Ağustos, Ocak ve sezon arasıdır. Transfer sayfasında oyuncu arayıp teklif yapın, serbest "
