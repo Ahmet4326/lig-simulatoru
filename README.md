@@ -90,6 +90,7 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 - Üç boyutlu stadyum: basamaklı ana tribün ve kale arkaları, takım renklerinde seyirci (deplasman taraftarı köşede), atakta dalgalanan ve golde zıplayan taraftarlar, gece fotoğraf flaşları. Yedek kulübeleri, teknik alanda maçı takip eden teknik direktörler, bayraklı yan hakemler.
 - Oyuncu hareketleri: pas ve şutta vuran bacak öne uzanır, ortalarda oyuncu kafa için sıçrar, kart gören oyuncu kayarak müdahale eder ve rakip yere düşer. Kalecilerin forması iki takımdan da farklı renktedir. Top yuvarlandıkça döner, gölgesi yükseldikçe küçülür; golde file dalgalanır. Penaltı noktaları ve yayları, köşe yayları ve rüzgârda sallanan köşe bayrakları var.
 - 3D görünümde kornerler ve serbest vuruşlar (baraj dahil) canlandırılır, ataklarda ofsayt çizgisi görünür, savunmacılar pres yapar, goller yavaş çekimde tekrar gösterilir.
+- Gerçekçi görüntü: sahne kenarları yumuşatılmış (iki kat çözünürlükte çizilip küçültülür) olarak çizilir. Renk geçişli gökyüzü, gece ışık direklerinin parıltısı, takım renginde koltuklu tribünler ve çatı gölgesi, biçilmiş çim şeritleri ve uzak tarafta pus, gerçek kalınlıkta saha çizgileri, ağ dokulu kaleler, yarı saydam gölgeler ve gölgelendirilmiş top var. Oyuncular eklemli figürlerdir: koşarken dizler bükülür, ayaklar yerden kalkar, gövde öne eğilir; formanın ışık almayan yanı koyudur. Skor tabelası ve mesajlar yayın grafiği gibidir.
 - Yayın rejisi: sağ üstteki düğmelerden dört kamera seçilir — **Otomatik** (ceza sahasına yaklaşıldığında, duran toplarda ve tekrarda yakınlaşır), **Geniş**, **Yakın** ve bütün sahayı gösteren **Taktik**. Sağ altta tüm oyuncuları ve kameranın gördüğü bölgeyi gösteren mini harita, skorun altında topla oynama çubuğu var.
 - Yeni sahneler: ceza sahasında faul ve penaltı (oyuncular ceza sahası dışına çıkar, kaleci çizgide bekler), kurtarıştan sonra kalecinin degajı ve aut atışı, yan hakemin ofsayt bayrağını kaldırması, hakemin faul yerine koşup sarı/kırmızı kartı havaya kaldırması, kırmızı kart ya da değişiklikle çıkan oyuncunun kenara yürümesi. Şutlarda topun arkasında iz kalır, golde kamera sarsılır ve takım renklerinde konfeti yağar.
 - Gerçek stadyum adları ve kapasiteleri; her maçın seyirci sayısı.
@@ -220,6 +221,7 @@ arayuz/                 tkinter arayüzü
   mac_oncesi.py         maç öncesi ekranı (rakip analizi, taktik)
   mac_detay.py          maç detayı ve canlı maç penceresi
   mac_3d.py             canlı maçın 3D görünümü (perspektif çizim)
+  ressam.py             tuval çizimlerini Pillow ile kenarları yumuşatılmış olarak çizer
   yuzler.py             oyuncu portreleri
   yardim.py             'Nasıl oynanır?' rehberi ve ipuçları
   saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
