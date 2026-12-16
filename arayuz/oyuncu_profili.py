@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oyun import istatistik
+from oyun import scout
 from oyun.moral import form_yazisi
 from oyun.ozellikler import ozellikler, one_cikanlar, ozellik_rengi
 from arayuz.yuzler import yuz_resmi
@@ -64,8 +65,10 @@ def oyuncu_profili_penceresi(uyg, oyuncu_id):
 
     kutular = tk.Frame(ust, background=KART_RENGI)
     kutular.pack(side="right", padx=16, pady=14)
-    bilgi_kutusu(kutular, "Reyting", oyuncu["guc"], reyting_rengi(oyuncu["guc"]), 0)
-    bilgi_kutusu(kutular, "Potansiyel", oyuncu["potansiyel"], "#3a3a3a", 1)
+    bilinen = scout.bilinen(durum, oyuncu)
+    bilgi_kutusu(kutular, "Reyting", bilinen["guc"],
+                 reyting_rengi(oyuncu["guc"]) if "-" not in bilinen["guc"] else "#3a3a3a", 0)
+    bilgi_kutusu(kutular, "Potansiyel", bilinen["pot"], "#3a3a3a", 1)
     bilgi_kutusu(kutular, "Değer", deger_yazisi(piyasa_degeri(oyuncu)), "#3a3a3a", 2)
     degisim = istatistik.degisim_yazisi(oyuncu)
     bilgi_kutusu(kutular, "Değişim", degisim or "-", "#3a3a3a", 3)
@@ -97,7 +100,20 @@ def oyuncu_profili_penceresi(uyg, oyuncu_id):
     ozellik_baslik = tk.Frame(ozellik_karti, background=KART_RENGI)
     ozellik_baslik.pack(fill="x", padx=16, pady=(10, 2))
     yazi_etiketi(ozellik_baslik, "ÖZELLİKLER", 8, True, renk="#7a7a7a").pack(side="left")
-    yazi_etiketi(ozellik_baslik, "Öne çıkanlar: " + ", ".join(one_cikanlar(oyuncu)), 9, renk=ALTIN).pack(side="right")
+    gizli = uyg.kariyer_modu and not scout.raporu_var(durum, oyuncu) and oyuncu["guc"] < scout.UNLU_OYUNCU_SINIRI
+    if gizli:
+        def scout_gonder():
+            basarili, mesaj = scout.oyuncu_izle(durum, oyuncu["id"])
+            uyg.bildirim(basarili, mesaj)
+            uyg.kaydedilmedi = True
+            dugme.state(["disabled"])
+        dugme = ttk.Button(ozellik_baslik, text="Scout gönder (2 gün)", command=scout_gonder)
+        dugme.pack(side="right")
+        yazi_etiketi(ozellik_baslik, "Özellikleri görmek için scout raporu gerekli  ", 9, renk=SOLUK_YAZI).pack(
+            side="right")
+    else:
+        yazi_etiketi(ozellik_baslik, "Öne çıkanlar: " + ", ".join(one_cikanlar(oyuncu)), 9, renk=ALTIN).pack(
+            side="right")
     izgara = tk.Frame(ozellik_karti, background=KART_RENGI)
     izgara.pack(fill="x", padx=16, pady=(0, 10))
     for sutun, (grup, degerler) in enumerate(ozellikler(oyuncu).items()):
@@ -106,7 +122,9 @@ def oyuncu_profili_penceresi(uyg, oyuncu_id):
         yazi_etiketi(kutu, grup, 10, True, renk=SOLUK_YAZI).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
         for satir, (ad, deger) in enumerate(degerler, start=1):
             yazi_etiketi(kutu, ad, 9, anchor="w", width=15).grid(row=satir, column=0, sticky="w")
-            tk.Label(kutu, text=str(deger), width=3, background=ozellik_rengi(deger), foreground="#111111",
+            tk.Label(kutu, text="?" if gizli else str(deger), width=3,
+                     background="#3a3a3a" if gizli else ozellik_rengi(deger),
+                     foreground="#bbbbbb" if gizli else "#111111",
                      font=("Segoe UI Semibold", 9)).grid(row=satir, column=1, pady=1)
 
     # Puan grafiği ve maç listesi

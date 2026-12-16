@@ -180,7 +180,7 @@ def bos_forma_numarasi(kullanilan_numaralar, aralik=(1, 99)):
 
 
 def altyapi_oyuncusu_uret(takim, mevki, takim_gucu, kullanilan_isimler, kullanilan_numaralar,
-                          havuz="tr", ulke="Türkiye"):
+                          havuz="tr", ulke="Türkiye", tesis=3):
     """Emekli olan (ya da satılan) oyuncunun yerine takımın altyapısından 17-19 yaşında bir genç yükselir.
 
     Parametreler:
@@ -191,7 +191,8 @@ def altyapi_oyuncusu_uret(takim, mevki, takim_gucu, kullanilan_isimler, kullanil
         havuz, ulke          : gencin isminin geleceği havuz ve uyruğu
     Döndürür: oyuncu sözlüğü
     """
-    guc = max(EN_DUSUK_REYTING, takim_gucu - random.randint(12, 20))
+    # tesis: altyapı tesisinin seviyesi (1-5); iyi tesis daha hazır ve daha yetenekli gençler çıkarır
+    guc = max(EN_DUSUK_REYTING, takim_gucu - random.randint(12, 20) + (tesis - 3))
     numara = bos_forma_numarasi(kullanilan_numaralar, ALTYAPI_NUMARALARI)
     if havuz == "tr":
         # Türk gençlere bugünün gençlerinde sık görülen adlar verilir
@@ -202,7 +203,7 @@ def altyapi_oyuncusu_uret(takim, mevki, takim_gucu, kullanilan_isimler, kullanil
     return {
         "ad": isim, "mevki": mevki, "guc": guc, "uyruk": ulke,
         "yas": random.choice((17, 18, 18, 18, 19)), "takim": takim, "forma_no": numara,
-        "potansiyel": altyapi_potansiyeli(guc, takim_gucu), "altyapi": True,
+        "potansiyel": altyapi_potansiyeli(guc, takim_gucu + (tesis - 3) * 3), "altyapi": True,
     }
 
 

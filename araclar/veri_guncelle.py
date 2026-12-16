@@ -107,7 +107,7 @@ def kulup_makalesi(takim):
         adaylar.append(WIKI_BASLIKLARI[takim])
     adaylar += [takim, takim + " FC", takim + " F.C."]
     arama = wiki_api({"action": "query", "list": "search", "srsearch": f"{takim} football club", "srlimit": 3})
-    if arama:
+    if arama and "query" in arama:          # hata yanıtı (ör. istek sınırı) gelirse arama atlanır
         adaylar += [s["title"] for s in arama["query"]["search"]]
     for baslik in adaylar:
         sonuc = sayfa_metni(baslik)
@@ -398,7 +398,48 @@ def logolari_guncelle():
         print("Logosu indirilemeyen kulüpler (renkli rozet kullanılır):", ", ".join(eksik))
 
 
+def stadyum_bilgisi(metin):
+    """Bilgi kutusundaki stadyum adı ve kapasitesi. Döndürür: (ad, kapasite) ya da (None, None)"""
+    ad = kapasite = None
+    eslesme = re.search(r"^\s*\|\s*(?:ground|stadium)\s*=\s*(.+)$", metin, re.I | re.M)
+    if eslesme:
+        ham = re.sub(r"<ref.*?(</ref>|/>)|<br\s*/?>.*|\{\{.*?\}\}", "", eslesme.group(1))
+        ad, _ = baglanti_coz(ham)
+        ad = re.sub(r"\s+", " ", ad.replace("''", "")).strip(" ,;") or None
+    eslesme = re.search(r"^\s*\|\s*capacity\s*=\s*([^\n]+)$", metin, re.I | re.M)
+    if eslesme:
+        sayi = re.search(r"\d{1,3}(?:[,.\s]\d{3})+|\d{4,6}", eslesme.group(1))
+        if sayi:
+            kapasite = int(re.sub(r"\D", "", sayi.group(0)))
+    return ad, kapasite
+
+
+def stadyumlari_guncelle():
+    """Kulüplerin stadyum adlarını ve kapasitelerini veri/stadyumlar.csv dosyasına yazar."""
+    satirlar = []
+    kulupler = butun_kulupler()
+    for i, (takim, ulke, guc, kod) in enumerate(kulupler, start=1):
+        def uret(takim=takim):
+            makale = kulup_makalesi(takim)
+            if makale is None:
+                return {"stadyum": None, "kapasite": None}
+            ad, kapasite = stadyum_bilgisi(makale[1])
+            return {"stadyum": ad, "kapasite": kapasite}
+        bilgi = onbellekten("stadyum_" + takim, uret)
+        print(f"[{i}/{len(kulupler)}] {takim}: {bilgi['stadyum']} ({bilgi['kapasite']})", flush=True)
+        if bilgi["stadyum"]:
+            satirlar.append({"takim": takim, "stadyum": bilgi["stadyum"], "kapasite": bilgi["kapasite"] or ""})
+    with open(os.path.join(VERI, "stadyumlar.csv"), "w", encoding="utf-8", newline="") as f:
+        yazici = csv.DictWriter(f, fieldnames=["takim", "stadyum", "kapasite"])
+        yazici.writeheader()
+        yazici.writerows(satirlar)
+    print(f"stadyumlar.csv yazıldı: {len(satirlar)} kulüp")
+
+
 if __name__ == "__main__":
+    if "--stadyum" in sys.argv:
+        stadyumlari_guncelle()
+        sys.exit()
     if "--logo" not in sys.argv:
         kadrolari_guncelle()
     if "--kadro" not in sys.argv:

@@ -478,3 +478,50 @@ def olaylar_ciz(eksen, durum, sonuc):
     eksen.set_xlim(-0.01, 1.01)
     eksen.set_ylim(-1.2, satir_sayisi + 0.1)
     eksen.axis("off")
+
+
+# ------------------------------------------------------------ ısı haritası ve pas ağı
+
+def analiz_ciz(eksen, durum, sonuc, taraf):
+    """Canlı oynanan maçın ısı haritası ve pas ağı (3D görünümün kaydettiği verilerle).
+    Isı: takımın oyuncularının sahada en çok bulunduğu yerler. Pas ağı: oyuncuların ortalama
+    konumları ve aralarındaki pas sayısı (kalın çizgi = çok pas)."""
+    import numpy as np
+    eksen.clear()
+    analiz = sonuc["analiz"]
+    sahayi_ciz(eksen)
+    izgara = np.array(analiz["isi"][taraf], dtype=float).T          # satır: y, sütun: x
+    if izgara.max() > 0:
+        renkler = "Reds" if taraf == "dep" else "Blues"
+        oran = np.ma.masked_less(izgara / izgara.max(), 0.06)      # boş kareler saydam kalır
+        eksen.imshow(oran, extent=(0, SAHA_BOYU, 0, SAHA_ENI), origin="lower", cmap=renkler, alpha=0.6,
+                     interpolation="nearest", zorder=1, vmin=0, vmax=1)
+    renk = mac_renkleri(durum, sonuc["ev"], sonuc["dep"])[taraf]
+    konumlar = analiz["konumlar"]
+    oynayanlar = [i for i in sonuc["ilk11"][taraf] + sonuc.get("oyuna_girenler", {}).get(taraf, []) if i in konumlar]
+    paslar = [(a, b, n) for a, b, n in analiz["paslar"][taraf] if a in konumlar and b in konumlar]
+    en_cok = max((n for a, b, n in paslar), default=1)
+    for a, b, n in paslar:
+        (x1, y1), (x2, y2) = konumlar[a], konumlar[b]
+        eksen.plot([x1, x2], [y1, y2], color="white", alpha=0.25 + 0.6 * n / en_cok,
+                   linewidth=0.8 + 4 * n / en_cok, zorder=2)
+    katilim = {}
+    for a, b, n in paslar:
+        katilim[a] = katilim.get(a, 0) + n
+        katilim[b] = katilim.get(b, 0) + n
+    for oyuncu_id in oynayanlar:
+        oyuncu = durum["oyuncular"].get(oyuncu_id)
+        if oyuncu is None:
+            continue
+        x, y = konumlar[oyuncu_id]
+        r = 1.6 + min(2.4, katilim.get(oyuncu_id, 0) * 0.25)
+        eksen.add_patch(Circle((x, y), r, facecolor=renk["forma"], edgecolor=renk["kenar"], linewidth=1.5,
+                               zorder=3))
+        eksen.text(x, y, str(oyuncu["forma_no"]), ha="center", va="center", fontsize=7,
+                   color=numara_rengi(renk["forma"]), fontweight="bold", zorder=4)
+    yon = "→" if taraf == "ev" else "←"
+    eksen.set_title(f"{sonuc[taraf]}   (hücum yönü {yon})", color=renk["vurgu"], fontsize=10, loc="left")
+    eksen.set_xlim(-2, SAHA_BOYU + 2)
+    eksen.set_ylim(-2, SAHA_ENI + 2)
+    eksen.set_aspect("equal")
+    eksen.axis("off")

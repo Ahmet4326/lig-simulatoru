@@ -11,6 +11,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from oyun import istatistik
+from oyun import stadyum
 from oyun.mac_motoru import hoca_adi
 from arayuz import saha
 from arayuz.bilesenler import (yazi_etiketi, rozet_resmi, grafik_olustur, Tablo, puan_etiketi)
@@ -18,9 +19,14 @@ from arayuz.tema import (ARKA_PLAN, KART_RENGI, SOLUK_YAZI, CIZGI_RENGI, VURGU, 
                          KALIN_YAZI_TIPI, YAZI_TIPI)
 
 
-def mac_alt_yazisi(sonuc):
-    """Skorun altındaki yazı: yarışma, aşama ve (varsa) uzatma / penaltı / toplam skor."""
-    return sonuc.get("etiket", "") + istatistik.skor_eki(sonuc)
+def mac_alt_yazisi(sonuc, durum=None):
+    """Skorun altındaki yazı: yarışma, aşama, (varsa) uzatma / penaltı / toplam skor, stadyum ve seyirci."""
+    yazi = sonuc.get("etiket", "") + istatistik.skor_eki(sonuc)
+    if durum is not None and sonuc["ev"] in durum["takimlar"] and sonuc["dep"] in durum["takimlar"]:
+        ad = "Tarafsız saha" if sonuc.get("tarafsiz") else stadyum.stadyum(sonuc["ev"])[0]
+        seyirci = (sonuc.get("analiz") or {}).get("seyirci") or stadyum.seyirci(durum, sonuc)
+        yazi += f"\n{ad} · {seyirci:,} seyirci".replace(",", ".")
+    return yazi
 
 
 def skorbord_yap(ust, durum, sonuc, ev_gol=None, dep_gol=None):
@@ -47,7 +53,7 @@ def skorbord_yap(ust, durum, sonuc, ev_gol=None, dep_gol=None):
     dep_gol = sonuc["dep_gol"] if dep_gol is None else dep_gol
     skor = yazi_etiketi(kart, f"{ev_gol}  -  {dep_gol}", 26, True, renk="white")
     skor.grid(row=0, column=2, sticky="s")
-    alt = yazi_etiketi(kart, mac_alt_yazisi(sonuc), 9, renk=SOLUK_YAZI)
+    alt = yazi_etiketi(kart, mac_alt_yazisi(sonuc, durum), 9, renk=SOLUK_YAZI, justify="center")
     alt.grid(row=1, column=2, sticky="n")
     return skor, alt
 
@@ -133,6 +139,16 @@ def mac_detay_alani(ust, durum, sonuc, oyuncu_ac=None):
     cizim_sekmesi_ekle(defter, "İstatistikler", lambda e: saha.istatistik_ciz(e, durum, sonuc))
     cizim_sekmesi_ekle(defter, "Olaylar", lambda e: saha.olaylar_ciz(e, durum, sonuc))
 
+    if sonuc.get("analiz"):
+        sekme = ttk.Frame(defter, padding=8)
+        defter.add(sekme, text="Isı haritası & pas ağı")
+        figur, eksen, tuval = grafik_olustur(sekme, 10, 4.6)
+        figur.clf()
+        for i, taraf in enumerate(("ev", "dep")):
+            saha.analiz_ciz(figur.add_subplot(1, 2, i + 1), durum, sonuc, taraf)
+        figur.subplots_adjust(left=0.01, right=0.99, top=0.92, bottom=0.02, wspace=0.04)
+        tuval.draw()
+
     oyuncular = ttk.Frame(defter, padding=10)
     defter.add(oyuncular, text="Oyuncular")
     oyuncu_puan_tablosu(oyuncular, durum, sonuc, "ev", oyuncu_ac).pack(side="left", fill="both", expand=True,
@@ -194,7 +210,9 @@ class CanliMacPenceresi:
         gecici = {"ev": motor.takim["ev"], "dep": motor.takim["dep"], "ev_gol": 0, "dep_gol": 0,
                   "hocalar": {t: hoca_adi(self.durum, motor.takim[t]) for t in ("ev", "dep")},
                   "dizilis": {t: "-".join(map(str, self.durum["dizilisler"][motor.takim[t]])) for t in ("ev", "dep")},
-                  "mentalite": dict(motor.mentalite), "etiket": etiket}
+                  "mentalite": dict(motor.mentalite), "etiket": etiket, "tarafsiz": motor.tarafsiz,
+                  "tarih": self.durum.get("bugun", ""),
+                  "tur": {"aceza": "avrupa", "uceza": "ulusal"}.get(motor.ceza_anahtari, "lig")}
         self.skor, self.alt = skorbord_yap(zemin, self.durum, gecici, 0, 0)
 
         kontrol = ttk.Frame(zemin)
@@ -217,7 +235,7 @@ class CanliMacPenceresi:
         sol_sutun = ttk.Frame(govde)
         sol_sutun.pack(side="left", fill="both", expand=True)
         from arayuz.mac_3d import Mac3D
-        self.sahne = Mac3D(sol_sutun, self.durum, motor, height=540)
+        self.sahne = Mac3D(sol_sutun, self.durum, motor, seyirci=stadyum.seyirci(self.durum, gecici), height=540)
         self.sahne.pack(fill="x")
         self.akis = tk.Text(sol_sutun, background=KART_RENGI, foreground="#e0e0e0", relief="flat", wrap="word",
                             font=(YAZI_TIPI, 11), padx=16, pady=10, cursor="arrow", height=8)
@@ -386,6 +404,9 @@ class CanliMacPenceresi:
         self.zamanlayici = None
         if self.duraklatildi or self.motor.bitti:
             return
+        if self.sahne.mesgul():          # gol tekrarı gösterilirken maç bekler
+            self.zamanlayici = self.pencere.after(150, self.ilerle)
+            return
         olaylar = self.motor.dakika_oyna()
         self.sahne.dakika(olaylar, HIZLAR[self.hiz.get()])
         self.olaylari_goster(olaylar)
@@ -401,7 +422,7 @@ class CanliMacPenceresi:
             return
         self.bitti_bildirildi = True
         self.duraklat()
-        self.sonuc = self.motor.sonuc()
+        self.sonuc = self.sonucu_al()
         if self.sonuc.get("penaltilar"):
             p = self.sonuc["penaltilar"]
             self.yaz("PEN", f"Penaltılarda kazanan: {self.sonuc['ev'] if p[0] > p[1] else self.sonuc['dep']}", "bilgi")
@@ -433,6 +454,12 @@ class CanliMacPenceresi:
         self.bilgi_yazisi.configure(text=mesaj if not basarili else "")
         self.listeleri_yenile()
 
+    def sonucu_al(self):
+        """Motorun sonucu + 3D sahnenin kaydettiği ısı haritası ve pas ağı."""
+        sonuc = self.motor.sonuc()
+        sonuc["analiz"] = self.sahne.analiz()
+        return sonuc
+
     def detay_ac(self):
         mac_detay_penceresi(self.pencere, self.durum, self.sonuc, self.uyg.oyuncu_ac)
 
@@ -441,9 +468,9 @@ class CanliMacPenceresi:
         self.duraklat()
         if not self.motor.bitti:
             self.motor.sona_kadar_oyna()
-            self.sonuc = self.motor.sonuc()
+            self.sonuc = self.sonucu_al()
         elif not hasattr(self, "sonuc"):
-            self.sonuc = self.motor.sonuc()
+            self.sonuc = self.sonucu_al()
         self.sahne.durdur()
         self.pencere.grab_release()
         self.pencere.destroy()

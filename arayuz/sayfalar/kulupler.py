@@ -12,6 +12,7 @@ from oyun import istatistik
 from oyun.hoca import hoca_karnesi
 from oyun.kupa import takimin_kupasi
 from oyun.ligler_veri import LIGLER, KUPALAR
+from oyun import scout
 from oyun.moral import takim_morali, moral_yazisi
 from arayuz.yuzler import yuz_resmi
 from oyun.oyuncu import deger_yazisi
@@ -131,6 +132,8 @@ class KuluplerSayfasi(Sayfa):
         satirlar = istatistik.kadro_satirlari(self.durum, takim)
         sira = {mevki: i for i, mevki in enumerate(MEVKILER)}
         satirlar.sort(key=lambda s: (sira[s["Mvk"]], -s["Reyting"]))
+        for satir in satirlar:          # başka kulübün oyuncularının reytingi scout raporu olmadan tahminidir
+            satir["Reyting"] = scout.bilinen(self.durum, self.durum["oyuncular"][satir["id"]])["guc"]
         self.kadro.doldur(satirlar, etiketler=lambda s: ("kotu",) if s["Durum"] else ())
 
         son = istatistik.takim_son_maclari(self.durum, takim, 15)

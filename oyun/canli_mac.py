@@ -43,6 +43,7 @@ class CanliMac:
         self.durum = durum
         self.takim = {"ev": ev, "dep": dep}
         self.tarafsiz = tarafsiz
+        self.ceza_anahtari = ceza_anahtari
         self.uzatma_kurali = uzatma_kurali
         menajerin = menajerin_takimi(durum)
         self.menajer_tarafi = "ev" if ev == menajerin else ("dep" if dep == menajerin else None)
@@ -71,6 +72,7 @@ class CanliMac:
         self.degisiklik_hakki = {"ev": DEGISIKLIK_HAKKI, "dep": DEGISIKLIK_HAKKI}
         self.olasilik_toplami = {"ev": 0.0, "dep": 0.0}
         self.atak = {"ev": 0, "dep": 0}
+        self.korner_sayisi = {"ev": 0, "dep": 0}
         self.zorunlu_degisiklik = []        # menajerin sakatlanan oyuncuları (değiştirilmeli)
         self.penaltilar = None
         self.bitti = False
@@ -211,6 +213,13 @@ class CanliMac:
                     atan = agirlikli_sec(self.sahadakiler(taraf), GOL_AGIRLIGI)
                     sonuc = "kurtaris" if random.random() < 0.45 else "disari"
                     olaylar.append(("firsat", taraf, f"{atan['ad']}|{sonuc}|{atan['id']}"))
+            # Duran toplar (3D görünümde canlandırılır): korner ve serbest vuruş
+            if not any(o[0] in ("gol", "firsat") for o in olaylar):
+                if random.random() < 0.055 * (0.6 + self.gol_olasiligi(taraf) * 3):
+                    olaylar.append(("korner", taraf, ""))
+                    self.korner_sayisi[taraf] += 1
+                elif random.random() < 0.03:
+                    olaylar.append(("serbest_vurus", taraf, ""))
             if not uzatmada and random.random() < KART_DAKIKA_OLASILIGI * taktik_etkisi(self.durum, self.takim[taraf])["kart"]:
                 olay = self.kart_goster(taraf)
                 if olay:
@@ -317,6 +326,8 @@ class CanliMac:
             "mentalite": dict(self.mentalite), "puanlar": puanlar, "mac_adami": mac_adamini_bul(puanlar),
             "tarafsiz": self.tarafsiz, "canli": True,
         }
+        for taraf in ("ev", "dep"):
+            sonuc["istat"][taraf]["korner"] = self.korner_sayisi[taraf]
         if self.son_dakika == 120:
             sonuc["uzatma"] = True
         if self.penaltilar:

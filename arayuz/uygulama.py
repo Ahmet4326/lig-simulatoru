@@ -36,6 +36,7 @@ MENU_ACIKLAMALARI = {
     "haberler": "Maç sonuçları, yönetim mesajları, transfer teklifleri",
     "kadro": "Oyuncularınız: form, maaş, sözleşme; ilk 11 seçimi",
     "taktik": "Taktik tahtası: oyuncuları sahada sürükleyin, takım talimatlarını seçin",
+    "scout": "Scout görevleri, oyuncu raporları, altyapı tesisi ve aday gençler",
     "transfer": "Oyuncu arama, teklif, satış, serbest oyuncular",
     "puan": "Liglerin puan tabloları",
     "fikstur": "Hafta hafta maçlar ve sonuçlar",
@@ -53,6 +54,7 @@ MENU = (
     ("haberler", "Gelen Kutusu", "✉", False),
     ("kadro", "Kadro", "☰", True),
     ("taktik", "Taktik", "⚑", True),
+    ("scout", "Scout & Altyapı", "◎", True),
     ("transfer", "Transfer", "⇄", True),
     ("puan", "Puan Durumu", "≡", False),
     ("fikstur", "Fikstür", "▦", False),
@@ -74,6 +76,8 @@ def sayfa_sinifi(anahtar):
         from arayuz.sayfalar.gelen_kutusu import GelenKutusu as sinif
     elif anahtar == "kadro":
         from arayuz.sayfalar.kadro import KadroSayfasi as sinif
+    elif anahtar == "scout":
+        from arayuz.sayfalar.scout import ScoutSayfasi as sinif
     elif anahtar == "taktik":
         from arayuz.sayfalar.taktik import TaktikSayfasi as sinif
     elif anahtar == "transfer":
@@ -151,6 +155,9 @@ class Uygulama:
         """Yeni kurulan ya da yüklenen oyunu ana pencerede açar."""
         self.durum = durum
         self.kayit_dosyasi = dosya
+        from oyun import stadyum
+        from arayuz.yollar import VERI_KLASORU
+        stadyum.yukle(VERI_KLASORU)
         self.kaydedilmedi = dosya is None
         bilesenler.AKTIF["durum"] = durum
         bilesenler.ROZETLER.clear()

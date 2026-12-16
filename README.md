@@ -21,6 +21,10 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 |---|---|
 | ![Taktik](docs/taktik.png) | ![Oyuncu profili](docs/oyuncu_profili.png) |
 
+| Isı haritası ve pas ağı | Scout raporları |
+|---|---|
+| ![Analiz](docs/analiz.png) | ![Scout](docs/scout.png) |
+
 | Kadro | Avrupa kupası eleme ağacı |
 |---|---|
 | ![Kadro](docs/kadro.png) | ![Avrupa](docs/avrupa.png) |
@@ -61,6 +65,11 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 - Oyuncuyu kendi mevkisi dışındaki bölgede oynatırsanız takım güç kaybeder.
 - Takım talimatları maçı gerçekten etkiler: pres, tempo, genişlik, savunma hattı, pas stili.
 
+**Scout ve altyapı**
+- Scout ağına görev verin (lig, mevki, yaş); scoutlar birkaç günde bir rapor getirir ve gizli yetenekleri öncelikli bulur.
+- Raporu olmayan oyuncuların gerçek reytingi bilinmez: aralık olarak görünür (ör. 74-80), potansiyeli ve özellikleri gizlidir. Tek bir oyuncu için de scout gönderebilirsiniz.
+- Scout ağı ve altyapı tesisi 1-5 arası geliştirilebilir. İyi tesis daha yetenekli gençler çıkarır; her sezon başında gelen altyapı adaylarından A takıma alacaklarınızı siz seçersiniz.
+
 **Maç günü**
 - Her maçınızdan önce **maç öncesi ekranı** açılır: güç ve moral karşılaştırması, rakibin son 5 maçı, tehlikeli oyuncuları, tahmini oyun anlayışı ve sizin muhtemel 11'iniz. Diziliş ve oyun anlayışını burada değiştirebilirsiniz.
 - Maç **dakika dakika, 3D görünümde** oynanır: yayın kamerası topu takip eder, oyuncular dizilişe göre hareket eder, paslar, şutlar ve goller sahada görünür. Maça müdahale edebilirsiniz:
@@ -68,6 +77,9 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
   - oyun anlayışını (defansif / dengeli / hücum) maç içinde değiştirme,
   - devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
 - Rakip takım da skora göre taktik değiştirir ve oyuncu değişikliği yapar. Eleme maçlarında uzatma ve penaltılar da canlı oynanır.
+- 3D görünümde kornerler ve serbest vuruşlar (baraj dahil) canlandırılır, ataklarda ofsayt çizgisi görünür, savunmacılar pres yapar, goller yavaş çekimde tekrar gösterilir.
+- Gerçek stadyum adları ve kapasiteleri; her maçın seyirci sayısı.
+- Canlı oynanan maçlardan sonra maç detayında iki takımın ısı haritası ve pas ağı görünür.
 
 **Form ve moral**
 - Oyuncunun son 5 maçtaki puanları formunu belirler; formdaki oyuncu sahada daha güçlüdür.
@@ -155,6 +167,8 @@ oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
   sozlesme.py           sözleşmeler, maaşlar, serbest oyuncular
   taktik.py             takım talimatları ve sahadaki yerleşim
   ozellikler.py         oyuncu özellikleri (1-20)
+  scout.py              scout ağı, oyuncu raporları, altyapı tesisi ve adayları
+  stadyum.py            stadyumlar ve seyirci
   lig.py                fikstür, puan tablosu, ikili averaj
   kupa.py               Avrupa kupaları: lig aşaması, play-off, eleme ağacı, final
   takvim.py             sezon takvimi (hafta sonları, Avrupa geceleri, milli aralar)
@@ -198,6 +212,7 @@ Goller, asistler ve kartlar oyuncuların mevkisine göre ağırlıklı olarak da
   - Diğer kulüplerin kadroları, forma numaraları ve uyrukları İngilizce Wikipedia'daki kulüp sayfalarından, yaşları Wikidata'dan alındı.
   - Açık bir kaynakta oyuncu reytingi olmadığı için reytingler **tahminidir**. Tanınmış oyunculara elle reyting verildi; diğerleri kulübün gücü, oyuncunun yaşı ve forma numarasına göre hesaplandı.
 - `veri/logolar/`: kulüp logoları (Wikipedia'daki kulüp sayfalarından).
+- `veri/stadyumlar.csv`: kulüplerin stadyum adları ve kapasiteleri (Wikipedia'daki kulüp sayfalarından).
 - `veri/teknik_direktorler.csv`: Süper Lig kulüplerinin teknik direktörleri. Diğer kulüplerin hocaları oyunda üretilir.
 - Oyuncu portreleri programın çizdiği resimlerdir; gerçek kişilerin görünüşünü yansıtmaz.
 - Altyapıdan gelen gençler ve kadrosu bulunamayan birkaç kulübün oyuncuları ülkelere göre isim havuzlarından üretilir. Bu isimler gerçek kişileri temsil etmez.
@@ -207,6 +222,7 @@ Verileri güncellemek için (internet gerekir, indirilenler `araclar/onbellek/` 
 ```bash
 python -m araclar.veri_guncelle            # kadrolar ve logolar
 python -m araclar.veri_guncelle --kadro    # sadece kadrolar
+python -m araclar.veri_guncelle --stadyum  # stadyumlar
 ```
 
 Wikipedia ve Wikidata içerikleri [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ve CC0 lisanslıdır.

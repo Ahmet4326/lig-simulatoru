@@ -10,7 +10,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from oyun import istatistik, transfer
+from oyun import istatistik, transfer, scout
 from oyun.ligler_veri import LIGLER
 from oyun.oyuncu import piyasa_degeri, deger_yazisi
 from oyun.takvim import kisa_tarih
@@ -109,6 +109,9 @@ class TransferSayfasi(Sayfa):
         en_cok_deger = self.durum["takimlar"][self.benim]["butce"] if self.butceye_uygun.get() else None
         satirlar = istatistik.piyasa_satirlari(self.durum, self.ara.get(), mevki, en_az, en_cok_yas, en_cok_deger,
                                                self.lig_adlari[self.lig.get()], ilk=200)
+        for satir in satirlar:
+            bilinen = scout.bilinen(self.durum, self.durum["oyuncular"][satir["id"]])
+            satir["Reyting"], satir["Pot."] = bilinen["guc"], bilinen["pot"]
         self.piyasa.doldur(satirlar, etiketler=lambda s: ("soluk",) if s["Durum"] else ())
 
     def aday_secildi(self, satir):
@@ -131,8 +134,10 @@ class TransferSayfasi(Sayfa):
             anchor="w", pady=(6, 10))
         bilgi = tk.Frame(ic, background=KART_RENGI)
         bilgi.pack(fill="x")
-        for i, (baslik, deger, renk) in enumerate((("Reyting", oyuncu["guc"], reyting_rengi(oyuncu["guc"])),
-                                                    ("Potansiyel", oyuncu["potansiyel"], "#3a3a3a"),
+        bilinen = scout.bilinen(self.durum, oyuncu)
+        for i, (baslik, deger, renk) in enumerate((("Reyting", bilinen["guc"], reyting_rengi(oyuncu["guc"])
+                                                     if bilinen["rapor"] or "-" not in bilinen["guc"] else "#3a3a3a"),
+                                                    ("Potansiyel", bilinen["pot"], "#3a3a3a"),
                                                     ("Değer", deger_yazisi(piyasa_degeri(oyuncu)), "#3a3a3a"))):
             kutu = tk.Frame(bilgi, background=renk)
             kutu.grid(row=0, column=i, sticky="nsew", padx=(0, 4))
@@ -142,6 +147,11 @@ class TransferSayfasi(Sayfa):
         onem = {"yildiz": "Kulübünün yıldızı", "as": "İlk 11 oyuncusu", "yedek": "Yedek oyuncu"}[
             transfer.takimdaki_onemi(self.durum, oyuncu)]
         yazi_etiketi(ic, onem, 9, renk=SOLUK_YAZI).pack(anchor="w", pady=(8, 0))
+        if bilinen["rapor"]:
+            yazi_etiketi(ic, "Scout: " + bilinen["rapor"]["yorum"], 9, True, renk="#9fd3ff").pack(anchor="w")
+        elif not scout.raporu_var(self.durum, oyuncu):
+            ttk.Button(ic, text="Scout gönder (2 gün)", command=lambda: self.scout_gonder(oyuncu["id"])).pack(
+                anchor="w", pady=(4, 0))
         if self.benim:
             talep = maas_talebi(self.durum, oyuncu, self.benim)
             sigar = talep <= bos_maas(self.durum, self.benim)
@@ -167,6 +177,20 @@ class TransferSayfasi(Sayfa):
                          justify="left").pack(anchor="w", pady=(12, 0))
         ttk.Button(ic, text="Oyuncu profili", command=lambda: self.uyg.oyuncu_ac(oyuncu["id"])).pack(
             side="bottom", fill="x")
+
+    def scout_gonder(self, oyuncu_id):
+        basarili, mesaj = scout.oyuncu_izle(self.durum, oyuncu_id)
+        self.uyg.bildirim(basarili, mesaj)
+        self.uyg.kaydedilmedi = True
+
+    def goster(self, **ayarlar):
+        if ayarlar.get("oyuncu_id") in self.durum["oyuncular"]:
+            self.defter.select(0)
+            self.secili_aday = ayarlar["oyuncu_id"]
+            self.yenile()
+            self.teklif_panelini_doldur()
+            return
+        self.yenile()
 
     def teklif_yap(self):
         bedel = bedeli_oku(self.bedel.get())

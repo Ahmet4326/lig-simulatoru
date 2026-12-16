@@ -28,7 +28,7 @@ from oyun.ligler_veri import LIGLER, DIGER_KULUPLER, KUPALAR, KUPA_SIRASI
 from oyun.oyuncu import (kadrolari_yukle, kadro_uret, kadro_tamamla, forma_numaralarini_ver, oyuncu_ekle,
                          altyapi_oyuncusu_uret, en_iyi_onbir_ortalamasi, bos_oyuncu_istat, bos_avrupa_istat,
                          deger_yazisi)
-from oyun import moral, sozlesme, ulusal_kupa
+from oyun import moral, sozlesme, ulusal_kupa, scout
 from oyun.kariyer import guveni_degistir
 from oyun.takvim import takvim_olustur, tarih_yazisi, ay_adi, transfer_donemi_mi, ASAMA_ADLARI
 from oyun.transfer import yapay_zeka_transferleri, gelen_teklif_uret
@@ -163,6 +163,8 @@ def yeni_oyun(veri_klasoru, menajer_adi=None, takim=None):
     if menajer_adi:
         durum["menajer"] = menajer_olustur(menajer_adi)
         kulube_gec(durum, takim)
+        scout.scout_bilgisi(durum)
+        scout.altyapi_adaylari_uret(durum)
     haber_ekle(durum, f"{sezon_adi(durum['sezon'])} sezonu başlıyor",
                sezon_basi_haberi(durum), "genel")
     return durum
@@ -293,6 +295,7 @@ def gunu_oyna(durum):
     mesaj = gun_mesaji(durum, gun, sonuclar)
     menajer_haberleri(durum, gun, sonuclar, hoca_degisiklikleri)
     transfer_gunu_isleri(durum)
+    scout.gun_gecti(durum)
 
     durum["son_gun"] = {"sira": durum["takvim_sira"], "hoca_degisiklikleri": hoca_degisiklikleri}
     durum["takvim_sira"] += 1
@@ -788,16 +791,15 @@ def altyapi_ve_kadro_duzeni(durum):
         if not (bilgi["lig"] or bilgi["diger"]):
             continue
         kadro = durum["kadrolar"][takim]
-        for i in range(random.choice((1, 1, 2))):
+        # Menajerin kulübünde gençler aday olarak gelir; hangilerinin yükseleceğini menajer seçer
+        for i in range(0 if takim == menajerin else random.choice((1, 1, 2))):
             if len(kadro) >= KADRO_EN_FAZLA:
                 break
             numaralar = {durum["oyuncular"][oyuncu_id]["forma_no"] for oyuncu_id in kadro}
             mevki = random.choices(("KL", "DF", "OS", "FV"), weights=(1, 4, 4, 3))[0]
             genc = altyapi_oyuncusu_uret(takim, mevki, bilgi["guc"], kullanilan_isimler, numaralar,
-                                         bilgi["havuz"], bilgi["ulke"])
+                                         bilgi["havuz"], bilgi["ulke"], scout.altyapi_seviyesi(durum, takim))
             kadro.append(oyuncu_ekle(durum, genc))
-            if takim == menajerin:
-                menajerin_gencleri.append(genc)
         # Sözleşmesi biten oyuncular yüzünden bir mevkide oyuncu eksik kalırsa altyapıdan tamamlanır
         for mevki, en_az in KADRO_EN_AZ.items():
             while sum(1 for i in kadro if durum["oyuncular"][i]["mevki"] == mevki) < en_az:
@@ -930,10 +932,17 @@ def yeni_sezon_baslat(durum):
                sezon_basi_haberi(durum) + "\n\nLig değişiklikleri:\n" + yukselme, "genel")
     transfer_haberi(durum, transferler, "Yaz transfer dönemi")
     if menajerin_gencleri:
-        haber_ekle(durum, "Altyapıdan yükselen gençler",
-                   "Altyapı sorumlunuz şu oyuncuları A takıma önerdi:\n" +
+        haber_ekle(durum, "Altyapıdan zorunlu takviye",
+                   "Bazı mevkilerde oyuncu sayısı yetmediği için şu gençler A takıma alındı:\n" +
+                   "\n".join(f"• {g['ad']} ({MEVKI_ADLARI[g['mevki']]}, {g['yas']} yaş, reyting {g['guc']})"
+                             for g in menajerin_gencleri), "genel")
+    if menajer_takimi(durum):
+        adaylar = scout.altyapi_adaylari_uret(durum)
+        haber_ekle(durum, f"Altyapıdan {len(adaylar)} aday",
+                   "Altyapı sorumlunuz bu sezon A takıma hazır olabilecek şu gençleri önerdi:\n" +
                    "\n".join(f"• {g['ad']} ({MEVKI_ADLARI[g['mevki']]}, {g['yas']} yaş, reyting {g['guc']}, "
-                             f"potansiyel {g['potansiyel']})" for g in menajerin_gencleri), "genel")
+                             f"tahmini potansiyel {scout.aday_potansiyel_yazisi(durum, g)})" for g in adaylar) +
+                   "\n\nScout & Altyapı sayfasından A takıma almak istediklerinizi seçin.", "genel")
     return True, mesaj
 
 
@@ -982,6 +991,9 @@ def eski_kaydi_guncelle(durum):
     durum.setdefault("ulusal", {})              # eski sezonun takviminde kupa günü yok; yeni sezonda kurulur
     durum["gecmis"].setdefault("ulusal", [])
     durum.setdefault("alt_lig_kadrolari", {})
+    durum.setdefault("altyapi_adaylari", [])
+    if durum.get("menajer"):
+        scout.scout_bilgisi(durum)
 
 
 def kaydet(durum, dosya):
