@@ -33,6 +33,10 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 |---|---|
 | ![Puan durumu](docs/puan.png) | ![Ulusal kupa](docs/ulusal.png) |
 
+| Milli takımlar ve Dünya Kupası | İstatistik merkezi ve başarımlar |
+|---|---|
+| ![Milli takımlar](docs/milli.png) | ![İstatistik merkezi](docs/merkez.png) |
+
 | Transfer piyasası | Maç detayı |
 |---|---|
 | ![Transfer](docs/transfer.png) | ![Maç detayı](docs/mac_detayi.png) |
@@ -77,9 +81,20 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
   - oyun anlayışını (defansif / dengeli / hücum) maç içinde değiştirme,
   - devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
 - Rakip takım da skora göre taktik değiştirir ve oyuncu değişikliği yapar. Eleme maçlarında uzatma ve penaltılar da canlı oynanır.
+- 3D görünüm gerçekçi: oyuncular koşarken bacak ve kolları sallanır; hakem topu takip eder; LED reklam panoları ve file ağları var. Yerden paslar yavaşlayarak gider, havadan toplar sekerek düşer. Kaleci kurtarışlarda plonjona atlar, gol atan oyuncu köşe bayrağına koşup takım arkadaşlarıyla sevinir. Savunma düz bir hat halinde çıkar, forvetler ofsayt çizgisinde bekler, kamera atak yönüne doğru önden gider.
 - 3D görünümde kornerler ve serbest vuruşlar (baraj dahil) canlandırılır, ataklarda ofsayt çizgisi görünür, savunmacılar pres yapar, goller yavaş çekimde tekrar gösterilir.
 - Gerçek stadyum adları ve kapasiteleri; her maçın seyirci sayısı.
 - Canlı oynanan maçlardan sonra maç detayında iki takımın ısı haritası ve pas ağı görünür.
+
+**Milli takımlar ve turnuvalar**
+- Her ülkenin milli takımı, o ülkeden en iyi 23 oyuncuyla kurulur (46 milli takım). Dünya sıralaması ELO puanıyla tutulur.
+- Milli aralarda hazırlık maçları oynanır; oyuncuların milli maç ve gol sayıları kaydedilir, milli maçta sakatlanan oyuncu kulübüne sakat döner.
+- Her dört yılda bir Dünya Kupası (32 takım, 8 grup), aralarda Avrupa Şampiyonası (24 takım, 6 grup + en iyi 4 üçüncü) yaz aylarında oynanır. Gruplar, eleme ağacı, uzatma ve penaltılar, gol kralı.
+
+**Başarımlar ve istatistik merkezi**
+- 22 başarım: ilk galibiyet, derbi galibiyeti, yenilmezlik serileri, şampiyonluklar, Avrupa kupaları, rekor transferler, altyapı, sadakat...
+- Kariyerim: menajer olarak bütün maçlarınız, rekorlarınız (en uzun galibiyet serisi, en farklı galibiyet), sezon sezon galibiyet oranı ve lig sırası grafiği.
+- Tüm zamanlar: en golcüler, kulüplerin kupa sayıları, milli turnuva şampiyonları ve kariyerin zaman çizelgesi.
 
 **Form ve moral**
 - Oyuncunun son 5 maçtaki puanları formunu belirler; formdaki oyuncu sahada daha güçlüdür.
@@ -167,6 +182,8 @@ oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
   sozlesme.py           sözleşmeler, maaşlar, serbest oyuncular
   taktik.py             takım talimatları ve sahadaki yerleşim
   ozellikler.py         oyuncu özellikleri (1-20)
+  milli.py              milli takımlar, dünya sıralaması, Dünya Kupası ve Avrupa Şampiyonası
+  basarimlar.py         başarımlar, menajer maç kayıtları, tüm zamanlar istatistikleri
   scout.py              scout ağı, oyuncu raporları, altyapı tesisi ve adayları
   stadyum.py            stadyumlar ve seyirci
   lig.py                fikstür, puan tablosu, ikili averaj
@@ -189,6 +206,8 @@ arayuz/                 tkinter arayüzü
   yuzler.py             oyuncu portreleri
   yardim.py             'Nasıl oynanır?' rehberi ve ipuçları
   saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
+  sayfalar/milli.py     milli takımlar ve turnuvalar ekranı
+  sayfalar/merkez.py    istatistik merkezi ve başarımlar ekranı
   sayfalar/             ana sayfa, kadro, transfer, puan durumu, Avrupa, ...
 araclar/                gerçek kadroları ve logoları Wikipedia/Wikidata'dan indiren araç
 veri/                   kadrolar ve teknik direktörler (CSV), kulüp logoları

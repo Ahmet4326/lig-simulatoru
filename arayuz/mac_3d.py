@@ -51,6 +51,11 @@ class Oyuncu3D:
         self.renk = renk
         self.kenar = kenar
         self.ten = TEN[sum(map(ord, oyuncu["ad"])) % len(TEN)]
+        self.sac = ("#1b1410", "#3d2a1c", "#6b4a2b", "#c9a15a", "#8c3b1f")[sum(map(ord, oyuncu["ad"][::-1])) % 5]
+        self.hiz = 0.0          # son karedeki hızı (koşu animasyonu için)
+        self.faz = random.uniform(0, 6.28)
+        self.dalis = 0.0        # kalecinin uçuşunun bittiği zaman
+        self.dalis_yon = 1
 
 
 class Mac3D(tk.Canvas):
@@ -84,7 +89,12 @@ class Mac3D(tk.Canvas):
         self.tekrar = None                      # oynatılan tekrar kareleri
         self.tekrar_sira = 0
         self.gol_bekliyor = False
+        self.gol_karesi = None                  # tekrarın biteceği kare (gol anı)
+        self.sevinc = None                      # (golcü kimliği, kale x) gol sevinci
         self.calisiyor = True
+        hakem = {"id": "hakem", "forma_no": "", "ad": "Hakem", "mevki": "HK"}
+        self.hakem = Oyuncu3D(hakem, "hakem", (BOY / 2, EN / 2 - 8), "#111111", "#f2c12e")
+        self.tabela_yazilari = (motor.takim["ev"].upper(), "LİG SİMÜLATÖRÜ", self.stadyum_adi.upper(), "FAIR PLAY")
         # Maç analizi: ısı haritası, pas ağı, ortalama konumlar
         self.isi = {t: [[0] * ISI_EN for i in range(ISI_BOY)] for t in ("ev", "dep")}
         self.paslar = {"ev": {}, "dep": {}}
@@ -283,10 +293,14 @@ class Mac3D(tk.Canvas):
             self.top_at(nokta, sure * 0.5, yukseklik=random.uniform(0.6, 2.0), son_z=random.uniform(0.3, 1.8))
             self.yazi = ("GOOOL!  " + sutcu.ad, "#ffffff", self.zaman + 2600)
             self.gol_bekliyor = True
+            self.sevinc = (sutcu.id, kale_x)
         elif sonuc == "kurtaris":
             kaleci = next((o for o in self.oyuncular.values() if o.mevki == "KL" and o.taraf != sutcu.taraf), None)
-            nokta = (kaleci.x, kaleci.y) if kaleci else (kale_x, EN / 2)
+            nokta = (kaleci.x, kaleci.y + random.choice((-2.2, 2.2))) if kaleci else (kale_x, EN / 2)
             self.top_at(nokta, sure * 0.5, yukseklik=1.2)
+            if kaleci:                       # kaleci topa doğru uçar
+                kaleci.dalis = self.zaman + sure * 0.5 + 500
+                kaleci.dalis_yon = 1 if nokta[1] > kaleci.y else -1
             self.yazi = (f"Kurtarış!  ({sutcu.ad} şut)", "#9fd3ff", self.zaman + 1500)
             if kaleci:
                 self.sahip = kaleci.id
@@ -317,6 +331,8 @@ class Mac3D(tk.Canvas):
         self.ozel_hedef = {}
         for o in self.oyuncular.values():
             o.x, o.y = o.temel[0] + (-3 if o.taraf == "ev" else 3), o.temel[1]
+        self.sevinc = None
+        self.gol_karesi = None
 
     # -------------------------------------------------------- kare döngüsü
 
@@ -367,17 +383,45 @@ class Mac3D(tk.Canvas):
             return
         bas, son, zaman_bas, sure, yukseklik = self.top_hareket
         oran = min(1.0, (self.zaman - zaman_bas) / sure)
-        self.top[0] = bas[0] + (son[0] - bas[0]) * oran
-        self.top[1] = bas[1] + (son[1] - bas[1]) * oran
+        # Yerden giden top sürtünmeyle yavaşlar; havadaki top düz gider
+        yatay = 1 - (1 - oran) ** 2 if yukseklik <= 0.6 else oran
+        self.top[0] = bas[0] + (son[0] - bas[0]) * yatay
+        self.top[1] = bas[1] + (son[1] - bas[1]) * yatay
         self.top[2] = bas[2] + (son[2] - bas[2]) * oran + 4 * yukseklik * oran * (1 - oran)
         if oran >= 1:
             self.top_hareket = None
             if self.gol_bekliyor and (self.top[0] <= 0 or self.top[0] >= BOY):
-                self.after(1500, self.tekrari_baslat)
+                self.gol_karesi = len(self.kayit)
+                self.sevinci_baslat()
+                self.after(2200, self.tekrari_baslat)
+            elif yukseklik > 1.5 and not self.gol_bekliyor:
+                # Havadan inen top bir kez seker
+                dx, dy = son[0] - bas[0], son[1] - bas[1]
+                uzunluk = max(0.1, math.hypot(dx, dy))
+                hedef = (max(0.5, min(BOY - 0.5, son[0] + dx / uzunluk * 2.5)),
+                         max(0.5, min(EN - 0.5, son[1] + dy / uzunluk * 2.5)))
+                self.top_hareket = (tuple(self.top), (hedef[0], hedef[1], 0.0), self.zaman, 320, yukseklik * 0.18)
+
+    def sevinci_baslat(self):
+        """Golcü köşe bayrağına koşar, takım arkadaşları ona doğru gelir, rakipler yerine döner."""
+        golcu_id, kale_x = self.sevinc
+        golcu = self.oyuncular.get(golcu_id)
+        if golcu is None:
+            return
+        kose = (kale_x - (4 if kale_x else -4), 3 if golcu.y < EN / 2 else EN - 3)
+        self.ozel_hedef = {golcu.id: kose}
+        for o in self.oyuncular.values():
+            if o.taraf == golcu.taraf and o.mevki != "KL" and o is not golcu:
+                self.ozel_hedef[o.id] = (kose[0] - (kale_x and 1 or -1) * random.uniform(2, 7),
+                                         kose[1] + random.uniform(-5, 5) * (1 if kose[1] < EN / 2 else -1))
+            elif o.taraf != golcu.taraf:
+                self.ozel_hedef[o.id] = o.temel
 
     def tekrari_baslat(self):
         if self.calisiyor and self.gol_bekliyor and self.tekrar is None:
-            self.tekrar = list(self.kayit)
+            kareler = list(self.kayit)
+            son = min(len(kareler), (self.gol_karesi or len(kareler)) + 10)
+            self.tekrar = kareler[:son]
             self.tekrar_sira = 0
 
     def oyunculari_guncelle(self):
@@ -386,6 +430,14 @@ class Mac3D(tk.Canvas):
         savunanlar = sorted((o for o in self.oyuncular.values() if o.taraf != self.hucum_eden and o.mevki != "KL"),
                             key=lambda o: math.dist((o.x, o.y), (tx, ty)))
         presciler = {o.id for o in savunanlar[:2]} if not self.ozel_hedef or self.ofsayt else set()
+        # Savunma hattı: her takımın defansçıları aynı hizada durur
+        hatlar = {}
+        for taraf in ("ev", "dep"):
+            defanslar = [o for o in self.oyuncular.values() if o.taraf == taraf and o.mevki == "DF"]
+            if defanslar:
+                yon = self.hucum_yonu(taraf)
+                ileri = 7 if taraf == self.hucum_eden else -6
+                hatlar[taraf] = sum(o.temel[0] for o in defanslar) / len(defanslar) + yon * ileri + (tx - BOY / 2) * 0.38
         for o in self.oyuncular.values():
             yon = self.hucum_yonu(o.taraf)
             if o.id in self.ozel_hedef:
@@ -401,15 +453,30 @@ class Mac3D(tk.Canvas):
             else:
                 ileri = 7 if o.taraf == self.hucum_eden else -6
                 hedef = (o.temel[0] + yon * ileri + (tx - BOY / 2) * 0.38, o.temel[1] + (ty - EN / 2) * 0.22)
-            dx, dy = hedef[0] - o.x, hedef[1] - o.y
-            mesafe = math.hypot(dx, dy)
-            hiz = adim * (0.75 if o.id in presciler else 1.0)
-            if mesafe > 0.05:
-                k = min(1.0, hiz / mesafe)
-                o.x += dx * k
-                o.y += dy * k
-            o.x = max(-1, min(BOY + 1, o.x))
-            o.y = max(-1.5, min(EN + 1, o.y))
+                if o.mevki == "DF" and o.taraf in hatlar:
+                    hedef = (hatlar[o.taraf], hedef[1])
+                rakip = "dep" if o.taraf == "ev" else "ev"
+                if self.ofsayt and o.taraf == self.hucum_eden and o.mevki == "FV" and rakip in hatlar:
+                    # Forvet ofsayta düşmeden savunma hattının hemen önünde bekler
+                    hedef = (hatlar[rakip] - yon * 0.8, hedef[1])
+            self.yuru(o, hedef, adim * (0.75 if o.id in presciler else 1.0))
+        # Hakem oyunun çaprazında, topa 15 m uzakta durur
+        yon = self.hucum_yonu(self.hucum_eden) if self.hucum_eden else 1
+        self.yuru(self.hakem, (max(5, min(BOY - 5, tx - yon * 10)), max(4, min(EN - 4, ty + 11))), adim * 0.9)
+
+    def yuru(self, o, hedef, hiz):
+        """Oyuncuyu hedefine doğru en fazla 'hiz' metre götürür; koşu animasyonunun fazını ilerletir."""
+        dx, dy = hedef[0] - o.x, hedef[1] - o.y
+        mesafe = math.hypot(dx, dy)
+        once = (o.x, o.y)
+        if mesafe > 0.05:
+            k = min(1.0, hiz / mesafe)
+            o.x += dx * k
+            o.y += dy * k
+        o.x = max(-1, min(BOY + 1, o.x))
+        o.y = max(-1.5, min(EN + 1, o.y))
+        o.hiz = math.dist(once, (o.x, o.y))
+        o.faz += o.hiz * 1.9
 
     def analiz_kaydet(self):
         """Her 5 karede bir oyuncu konumlarını ısı haritasına ve ortalamaya ekler."""
@@ -462,12 +529,14 @@ class Mac3D(tk.Canvas):
         if self.winfo_width() < 50:
             return
         g = self.winfo_width()
-        hedef_x = max(16, min(BOY - 16, self.top[0]))
+        onu = self.hucum_yonu(self.hucum_eden) * 7 if self.hucum_eden and not tekrar else 0
+        hedef_x = max(16, min(BOY - 16, self.top[0] + onu))
         self.kamera_x += (hedef_x - self.kamera_x) * (0.25 if tekrar else 0.08)
         self.delete("all")
         h = self.winfo_height()
         self.create_rectangle(0, 0, g, h, fill="#141d24", outline="")
         self.tribun_ciz()
+        self.panolar_ciz()
         self.cokgen([(-4, -4), (BOY + 4, -4), (BOY + 4, EN + 4), (-4, EN + 4)], fill=CIM2, outline="")
         serit = BOY / 14
         for i in range(0, 14, 2):
@@ -493,7 +562,7 @@ class Mac3D(tk.Canvas):
 
         # Kaleler, oyuncular ve top derinliğe göre (uzaktan yakına) çizilir
         nesneler = [("kale", 0), ("kale", BOY)]
-        nesneler += [("oyuncu", o) for o in self.oyuncular.values()]
+        nesneler += [("oyuncu", o) for o in self.oyuncular.values()] + [("oyuncu", self.hakem)]
         nesneler.append(("top",))
 
         def derinlik(n):
@@ -525,6 +594,20 @@ class Mac3D(tk.Canvas):
             self.create_rectangle(px, py, px + 3, py + 3, fill=renk, outline="")
         self.create_rectangle(0, sy - 8, g, sy, fill="#0f1418", outline="")
 
+    def panolar_ciz(self):
+        """Uzak yan çizginin arkasındaki LED reklam panoları."""
+        ana, ikinci = self.renkler["ev"]
+        parca = BOY / 6
+        for i in range(-1, 7):
+            x1, x2 = i * parca, (i + 1) * parca - 0.4
+            a, b = self.izdusum(x1, EN + 3.2, 0), self.izdusum(x2, EN + 3.2, 0)
+            c, d = self.izdusum(x2, EN + 3.2, 1.0), self.izdusum(x1, EN + 3.2, 1.0)
+            renk = ("#0b2742", ana, "#1a1a1a", ikinci)[i % 4]
+            self.create_polygon(a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], fill=renk, outline="#000000")
+            yazi_rengi = saha.numara_rengi(renk) if renk.startswith("#") and len(renk) == 7 else "white"
+            self.create_text((a[0] + b[0]) / 2, (a[1] + d[1]) / 2, text=self.tabela_yazilari[i % 4],
+                             fill=yazi_rengi, font=(KALIN_YAZI_TIPI, max(6, int(a[2] * 0.55))))
+
     def ofsayt_cizgisi(self):
         """Savunmanın sondan ikinci oyuncusunun hizasında kesikli ofsayt çizgisi."""
         savunan = "dep" if self.hucum_eden == "ev" else "ev"
@@ -548,30 +631,71 @@ class Mac3D(tk.Canvas):
             self.create_line(p[0], p[1], q[0], q[1], fill="#9aa8a0", width=1)
         q1, q2 = self.izdusum(x + derin, a, 0), self.izdusum(x + derin, b, 0)
         self.create_line(q1[0], q1[1], q2[0], q2[1], fill="#9aa8a0", width=1)
+        # File ağı: arka yüzeyde dikey ve yatay ipler
+        for i in range(1, 8):
+            yy = a + (b - a) * i / 8
+            p, q = self.izdusum(x + derin * 0.5, yy, 2.2), self.izdusum(x + derin, yy, 0)
+            self.create_line(p[0], p[1], q[0], q[1], fill="#7f8c85", width=1)
+        for z in (0.6, 1.2, 1.8):
+            k = 1 - z / 2.44
+            p, q = self.izdusum(x + derin * k, a, z), self.izdusum(x + derin * k, b, z)
+            self.create_line(p[0], p[1], q[0], q[1], fill="#7f8c85", width=1)
 
     def oyuncu_ciz(self, o):
+        """Oyuncuyu koşu animasyonuyla çizer: bacaklar ve kollar fazla birlikte sallanır."""
         ayak = self.izdusum(o.x, o.y, 0)
         olcek = ayak[2]
         if ayak[0] < -40 or ayak[0] > self.winfo_width() + 40:
             return
         en = max(4, 0.62 * olcek * FIGUR)
-        self.create_oval(ayak[0] - en * 0.9, ayak[1] - en * 0.25, ayak[0] + en * 0.9, ayak[1] + en * 0.25,
+        sx = ayak[0]
+        self.create_oval(sx - en * 0.9, ayak[1] - en * 0.25, sx + en * 0.9, ayak[1] + en * 0.25,
                          fill="#1d4d27", outline="")
-        diz = self.izdusum(o.x, o.y, 0.55 * FIGUR)[1]
-        bel = self.izdusum(o.x, o.y, 0.95 * FIGUR)[1]
+        if o.dalis > self.zaman:
+            # Kaleci yatay uçuşta
+            govde_y = self.izdusum(o.x, o.y, 0.6)[1]
+            uzun = en * 2.6
+            x1 = sx if o.dalis_yon > 0 else sx - uzun
+            self.create_rectangle(x1, govde_y - en * 0.4, x1 + uzun, govde_y + en * 0.4, fill=o.renk, outline=o.kenar)
+            bas_x = x1 + uzun if o.dalis_yon > 0 else x1
+            self.create_oval(bas_x - en * 0.35, govde_y - en * 0.35, bas_x + en * 0.35, govde_y + en * 0.35,
+                             fill=o.ten, outline="")
+            return
+        kalca = self.izdusum(o.x, o.y, 0.95 * FIGUR)[1]
+        diz = self.izdusum(o.x, o.y, 0.5 * FIGUR)[1]
         omuz = self.izdusum(o.x, o.y, 1.45 * FIGUR)[1]
         bas = self.izdusum(o.x, o.y, 1.7 * FIGUR)[1]
-        self.create_rectangle(ayak[0] - en * 0.42, diz, ayak[0] + en * 0.42, ayak[1], fill=o.kenar, outline="")
-        self.create_rectangle(ayak[0] - en * 0.5, bel, ayak[0] + en * 0.5, diz,
-                              fill="#1b1b1b" if o.renk != "#1b1b1b" else "#eeeeee", outline="")
-        self.create_rectangle(ayak[0] - en * 0.55, omuz, ayak[0] + en * 0.55, bel, fill=o.renk, outline=o.kenar)
+        hareket = min(1.0, o.hiz / (OYUNCU_HIZI * KARE_MS / 1000) * 1.3)
+        salinim = math.sin(o.faz) * en * 0.55 * hareket
+        kalin = max(2, en * 0.32)
+        sort_rengi = "#1b1b1b" if o.renk != "#1b1b1b" else "#eeeeee"
+        if o.taraf == "hakem":
+            sort_rengi = "#111111"
+        for yon in (1, -1):              # bacaklar: uyluk (şort rengi) ve baldır (çorap rengi)
+            diz_x = sx + yon * salinim * 0.5
+            ayak_x = sx + yon * salinim
+            self.create_line(sx + yon * en * 0.18, kalca, diz_x + yon * en * 0.15, diz, fill=sort_rengi, width=kalin)
+            self.create_line(diz_x + yon * en * 0.15, diz, ayak_x + yon * en * 0.1, ayak[1], fill=o.kenar, width=kalin)
+            self.create_oval(ayak_x + yon * en * 0.1 - kalin * 0.6, ayak[1] - kalin * 0.4,
+                             ayak_x + yon * en * 0.1 + kalin * 0.6, ayak[1] + kalin * 0.3, fill="#111111", outline="")
+        self.create_rectangle(sx - en * 0.5, kalca - en * 0.45, sx + en * 0.5, kalca + en * 0.05, fill=sort_rengi,
+                              outline="")
+        self.create_rectangle(sx - en * 0.55, omuz, sx + en * 0.55, kalca - en * 0.35, fill=o.renk, outline=o.kenar)
+        dirsek_y = (omuz + kalca) / 2
+        for yon in (1, -1):              # kollar bacakların tersine sallanır
+            el_x = sx + yon * en * 0.62 - yon * salinim * 0.4
+            self.create_line(sx + yon * en * 0.55, omuz + kalin * 0.3, el_x, dirsek_y + en * 0.25, fill=o.renk,
+                             width=max(2, kalin * 0.8))
+            self.create_oval(el_x - kalin * 0.35, dirsek_y + en * 0.25 - kalin * 0.35, el_x + kalin * 0.35,
+                             dirsek_y + en * 0.25 + kalin * 0.35, fill=o.ten, outline="")
         r = max(2, en * 0.32)
-        self.create_oval(ayak[0] - r, bas - r, ayak[0] + r, bas + r, fill=o.ten, outline="")
-        if olcek * FIGUR > 9:
-            self.create_text(ayak[0], (omuz + bel) / 2, text=str(o.no), fill=saha.numara_rengi(o.renk),
+        self.create_oval(sx - r, bas - r, sx + r, bas + r, fill=o.ten, outline="")
+        self.create_arc(sx - r, bas - r, sx + r, bas + r, start=10, extent=160, fill=o.sac, outline="")
+        if olcek * FIGUR > 9 and o.no != "":
+            self.create_text(sx, (omuz + kalca) / 2 - en * 0.15, text=str(o.no), fill=saha.numara_rengi(o.renk),
                              font=(KALIN_YAZI_TIPI, max(6, int(olcek * 0.35))))
-        if o.id == self.sahip or olcek * FIGUR > 16:
-            self.create_text(ayak[0], bas - r - 7, text=o.ad, fill="white", font=(YAZI_TIPI, 8))
+        if (o.id == self.sahip or olcek * FIGUR > 16) and o.taraf != "hakem":
+            self.create_text(sx, bas - r - 7, text=o.ad, fill="white", font=(YAZI_TIPI, 8))
 
     def top_ciz(self):
         x, y, z = self.top
@@ -599,7 +723,7 @@ class Mac3D(tk.Canvas):
             buyuk = metin.startswith("GOOOL")
             boyut = 26 if buyuk else 13
             y = 72 if buyuk else 60
-            genislik = len(metin) * boyut * 0.62 + 30
+            genislik = len(metin) * boyut * 0.72 + 36
             self.create_rectangle(g / 2 - genislik / 2, y - boyut, g / 2 + genislik / 2, y + boyut,
                                   fill="#0d1318", outline=renk, width=2)
             self.create_text(g / 2, y, text=metin, fill=renk, font=(KALIN_YAZI_TIPI, boyut))

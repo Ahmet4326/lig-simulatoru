@@ -103,6 +103,8 @@ def mac_sonrasi(durum, sonuc):
     fark = durum["takimlar"][rakip]["guc"] - durum["takimlar"][menajer["takim"]]["guc"]   # + ise rakip güçlü
     carpan = 0.7 if sonuc.get("tur") == "avrupa" else 1.0
 
+    from oyun.basarimlar import mac_kaydet
+    mac_kaydet(durum, sonuc, menajer["takim"])
     toplam = menajer["toplam"]
     toplam["mac"] += 1
     if attigi > yedigi:

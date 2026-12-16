@@ -83,6 +83,14 @@ def takvim_olustur(yil, lig_hafta_sayilari, kupa_lig_maclari):
             carsamba = cumartesiler[sira] + timedelta(days=4)
             takvim.append({"tarih": carsamba.isoformat(), "tur": "avrupa", "ligler": {}, "kupalar": avrupa[sira]})
 
+    # Milli maç araları: lig oynanmayan cumartesilerde milli takım maçları
+    ilk = date(yil, 8, 15)
+    while ilk.weekday() != 5:
+        ilk += timedelta(days=1)
+    for i in MILLI_ARALAR:
+        takvim.append({"tarih": (ilk + timedelta(weeks=i)).isoformat(), "tur": "milli", "ligler": {}, "kupalar": []})
+    takvim.sort(key=lambda gun: gun["tarih"])
+
     # Finaller ligler bittikten sonraki cumartesi
     final_gunu = cumartesiler[-1] + timedelta(days=7)
     takvim.append({"tarih": final_gunu.isoformat(), "tur": "avrupa", "ligler": {},

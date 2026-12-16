@@ -42,10 +42,12 @@ MENU_ACIKLAMALARI = {
     "fikstur": "Hafta hafta maçlar ve sonuçlar",
     "avrupa": "Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi",
     "ulusal": "Türkiye Kupası, FA Cup ve diğer ulusal kupalar",
+    "milli": "Dünya sıralaması, milli takım kadroları, Dünya Kupası ve Avrupa Şampiyonası",
     "oyuncular": "Gol, asist, puan sıralamaları ve oyuncu arama",
     "kulupler": "Bütün kulüplerin kadroları ve istatistikleri",
     "sezon": "Sezonun istatistikleri ve ödülleri",
     "gecmis": "Biten sezonların şampiyonları ve ödülleri",
+    "merkez": "Başarımlar, kariyer rekorları, tüm zamanların golcüleri ve kupaları",
     "kariyer": "Menajer profiliniz, iş teklifleri, gelir-gider",
 }
 
@@ -60,10 +62,12 @@ MENU = (
     ("fikstur", "Fikstür", "▦", False),
     ("avrupa", "Avrupa Kupaları", "★", False),
     ("ulusal", "Ulusal Kupalar", "♛", False),
+    ("milli", "Milli Takımlar", "⚐", False),
     ("oyuncular", "Oyuncular", "☺", False),
     ("kulupler", "Kulüpler", "◈", False),
     ("sezon", "Sezon Özeti", "◔", False),
     ("gecmis", "Geçmiş", "⟲", False),
+    ("merkez", "İstatistik Merkezi", "✪", False),
     ("kariyer", "Kariyer", "♜", True),
 )
 
@@ -88,6 +92,10 @@ def sayfa_sinifi(anahtar):
         from arayuz.sayfalar.fikstur import FiksturSayfasi as sinif
     elif anahtar == "avrupa":
         from arayuz.sayfalar.avrupa import AvrupaSayfasi as sinif
+    elif anahtar == "merkez":
+        from arayuz.sayfalar.merkez import MerkezSayfasi as sinif
+    elif anahtar == "milli":
+        from arayuz.sayfalar.milli import MilliSayfasi as sinif
     elif anahtar == "ulusal":
         from arayuz.sayfalar.ulusal import UlusalSayfasi as sinif
     elif anahtar == "oyuncular":
@@ -450,8 +458,13 @@ class Uygulama:
         self.pencere.configure(cursor="watch")
         self.pencere.update()
         macim = None
+        onceki_basarimlar = set(self.durum.get("basarimlar", {}))
         try:
             basarili, mesaj, macim = fonksiyon()
+            yeni_basarimlar = set(self.durum.get("basarimlar", {})) - onceki_basarimlar
+            if yeni_basarimlar:
+                from oyun.basarimlar import TANIMLAR
+                mesaj += "   ·   🏆 Başarım açıldı: " + ", ".join(TANIMLAR[a][0] for a in yeni_basarimlar)
             if basarili:
                 self.kaydedilmedi = True
             self.bildirim(basarili, mesaj)

@@ -8,6 +8,15 @@ from oyun import sezon, sozlesme, moral
 from oyun.canli_mac import CanliMac, DEGISIKLIK_HAKKI
 from oyun.ulusal_kupa import TURLAR
 
+def sezonu_tamamla(durum):
+    """Sezonu sonuna kadar oynatır; menajer sezon ortasında kovulursa ilk iş teklifini kabul eder."""
+    from oyun.kariyer import kulube_gec
+    while durum["asama"] != "sezon_bitti":
+        sezon.sezonu_bitir(durum)
+        if durum["asama"] != "sezon_bitti" and durum["menajer"]["takim"] is None:
+            kulube_gec(durum, durum["is_teklifleri"][0])
+
+
 VERI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "veri")
 
 
@@ -77,7 +86,7 @@ class UlusalKupaVeSozlesmeTesti(unittest.TestCase):
     def setUpClass(cls):
         random.seed(8)
         cls.durum = sezon.yeni_oyun(VERI, "Test", "Samsunspor")
-        sezon.sezonu_bitir(cls.durum)
+        sezonu_tamamla(cls.durum)
 
     def test_her_ulusal_kupanin_sampiyonu_var(self):
         for kod, kupa in self.durum["ulusal"].items():

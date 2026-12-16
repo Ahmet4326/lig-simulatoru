@@ -28,7 +28,7 @@ from oyun.ligler_veri import LIGLER, DIGER_KULUPLER, KUPALAR, KUPA_SIRASI
 from oyun.oyuncu import (kadrolari_yukle, kadro_uret, kadro_tamamla, forma_numaralarini_ver, oyuncu_ekle,
                          altyapi_oyuncusu_uret, en_iyi_onbir_ortalamasi, bos_oyuncu_istat, bos_avrupa_istat,
                          deger_yazisi)
-from oyun import moral, sozlesme, ulusal_kupa, scout
+from oyun import moral, sozlesme, ulusal_kupa, scout, milli, basarimlar
 from oyun.kariyer import guveni_degistir
 from oyun.takvim import takvim_olustur, tarih_yazisi, ay_adi, transfer_donemi_mi, ASAMA_ADLARI
 from oyun.transfer import yapay_zeka_transferleri, gelen_teklif_uret
@@ -283,6 +283,8 @@ def gunu_oyna(durum):
         kupa_sonuclari = kupa_gunu_oyna(durum, kod, asama, indeks, tarih)
         hoca_maclarini_isle(durum, kupa_sonuclari)
         sonuclar += kupa_sonuclari
+    if gun["tur"] == "milli":
+        milli_arasi_haberleri(durum, milli.ara_oyna(durum, tarih))
     if gun.get("ulusal"):
         for kod in list(durum.get("ulusal", {})):
             kupa_sonuclari = ulusal_kupa.tur_oyna(durum, kod, gun["ulusal"], tarih)
@@ -296,6 +298,7 @@ def gunu_oyna(durum):
     menajer_haberleri(durum, gun, sonuclar, hoca_degisiklikleri)
     transfer_gunu_isleri(durum)
     scout.gun_gecti(durum)
+    basarimlar.kontrol_et(durum)
 
     durum["son_gun"] = {"sira": durum["takvim_sira"], "hoca_degisiklikleri": hoca_degisiklikleri}
     durum["takvim_sira"] += 1
@@ -311,7 +314,7 @@ def gun_hazirla(durum):
     Menajerin maçı canlı oynanmadan önce de çağrılır; bir gün iki kez hazırlanmaz."""
     gun = durum["takvim"][durum["takvim_sira"]]
     durum["bugun"] = gun["tarih"]
-    if gun["tur"] == "hafta_sonu" and not gun.get("hazir"):
+    if gun["tur"] in ("hafta_sonu", "milli") and not gun.get("hazir"):
         for oyuncu in durum["oyuncular"].values():
             if oyuncu["sakat"] > 0:
                 oyuncu["sakat"] -= 1          # sakatlıklar haftada bir iyileşir
@@ -371,8 +374,32 @@ def menajerin_gunluk_maci(durum):
     return None
 
 
+def milli_arasi_haberleri(durum, kayitlar):
+    """Menajerin oyuncularının milli takım maçları ve sakatlıkları gelen kutusuna yazılır."""
+    takim = menajer_takimi(durum)
+    if takim is None:
+        return
+    kadrom = set(durum["kadrolar"][takim])
+    cagrilanlar = [durum["oyuncular"][i] for kadro in durum["milli"]["kadrolar"].values() for i in kadro if i in kadrom]
+    satirlar = []
+    for kayit in kayitlar:
+        satirlar.append(f"{kayit['ev']} {kayit['ev_gol']} - {kayit['dep_gol']} {kayit['dep']}")
+        for ulke, ad, hafta in kayit["sakatliklar"]:
+            if any(o["ad"] == ad for o in cagrilanlar):
+                haber_ekle(durum, f"Milli takımda sakatlık: {ad}",
+                           f"{ad}, {ulke} milli takımındaki maçta sakatlandı. Tahmini dönüş: {hafta} hafta.", "mac")
+    turkiye = next((s for s in satirlar if "Türkiye" in s), None)
+    metin = (f"{len(cagrilanlar)} oyuncunuz milli takımına çağrıldı: " +
+             ", ".join(f"{o['ad']} ({o['uyruk']})" for o in cagrilanlar[:12]) + "\n\n") if cagrilanlar else ""
+    metin += ("Türkiye'nin maçı: " + turkiye + "\n\n" if turkiye else "") + "Öne çıkan sonuçlar:\n" + \
+        "\n".join("• " + s for s in satirlar[:10])
+    haber_ekle(durum, "Milli maç arası", metin, "genel")
+
+
 def gun_mesaji(durum, gun, sonuclar):
     """Oynanan gün için kısa bir özet cümlesi."""
+    if gun["tur"] == "milli":
+        return f"{tarih_yazisi(gun['tarih'], False)}: Milli maç arası, kulüpler maç oynamadı."
     if gun["tur"] == "ulusal":
         return (f"{tarih_yazisi(gun['tarih'], False)}: Ulusal kupalar "
                 f"({ulusal_kupa.TUR_ADLARI[gun['ulusal']].lower()}) · {len(sonuclar)} maç.")
@@ -579,6 +606,18 @@ def sezon_sonu_islemleri(durum):
     oduller = istatistik.sezon_bireysel_odulleri(durum)
     durum["gecmis"]["oduller"].append({"sezon": sezon_yazisi, "oduller": oduller})
 
+    # Yaz turnuvası (4 yılda bir Dünya Kupası, 4 yılda bir Avrupa Şampiyonası)
+    turnuva_turu = milli.turnuva_yili(durum["sezon"])
+    if turnuva_turu:
+        milli.milli_bilgisi(durum)
+        turnuva = milli.turnuva_oyna(durum, turnuva_turu)
+        kral = turnuva["gol_krali"]
+        haber_ekle(durum, f"{turnuva['yil']} {turnuva['ad']}: şampiyon {turnuva['sampiyon']}",
+                   f"Final: {turnuva['sampiyon']} - {turnuva['finalist']}\n"
+                   f"Türkiye: {milli.ulke_yolculugu(turnuva, 'Türkiye')}\n" +
+                   (f"Gol kralı: {kral['ad']} ({kral['ulke']}, {kral['gol']} gol)\n" if kral else "") +
+                   "\nMilli Takımlar sayfasındaki 'Turnuvalar' bölümünden bütün maçları görebilirsiniz.", "odul")
+
     durum["sezon_sonu"] = {"dusenler": dusenler}       # iş tekliflerinde düşen kulüpler olmasın diye
     menajer_yazisi = sezon_sonu_degerlendir(durum, siralamalar, kupa_sonuclari)
 
@@ -587,6 +626,7 @@ def sezon_sonu_islemleri(durum):
     durum["sezon_sonu"] = {"siralamalar": siralamalar, "dusenler": dusenler, "kupalar": kupa_sonuclari,
                            "oduller": oduller, "menajer": menajer_yazisi, "ozet": "Şampiyonlar — " + ozet}
     durum["asama"] = "sezon_bitti"
+    basarimlar.kontrol_et(durum)
 
     metin = [f"{LIGLER[kod]['ad']}: {sira[0]}" for kod, sira in siralamalar.items()]
     metin += [f"{KUPALAR[kod]['ad']}: {bilgi['sampiyon']}" for kod, bilgi in kupa_sonuclari.items()]
