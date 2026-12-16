@@ -14,6 +14,7 @@ from matplotlib.patches import Circle
 from oyun import istatistik
 from oyun.oyuncu import ilk_onbir_sec
 from oyun.moral import moral_yazisi, takim_morali
+from arayuz.yuzler import yuz_resmi
 from oyun.sozlesme import toplam_maas, maas_butcesi, maas_talebi, maas_yazisi, sozlesme_uzat, bos_maas
 from oyun.veriler import DIZILIS_YAZILARI, MENTALITELER, MEVKILER, MEVKI_ADLARI
 from arayuz import saha
@@ -36,7 +37,7 @@ def dizilis_yazisi(dizilis):
 
 class KadroSayfasi(Sayfa):
     def kur(self):
-        ust, self.alt_yazi = sayfa_basligi(self, "Kadro & Taktik")
+        ust, self.alt_yazi = sayfa_basligi(self, "Kadro")
 
         ayarlar = ttk.Frame(self)
         ayarlar.pack(fill="x", pady=(0, 10))
@@ -71,7 +72,8 @@ class KadroSayfasi(Sayfa):
 
         self.tablo = Tablo(sol, ("11", "No", "Oyuncu", "Mvk", "Yaş", "Reyting", "Pot.", "Form", "Değer", "Maaş",
                                  "Sözleşme", "Maç", "Gol", "Asist", "Ort. Puan", "Durum"),
-                           {"Oyuncu": 180, "Durum": 90}, yukseklik=22,
+                           {"Oyuncu": 180, "Durum": 90}, yukseklik=17,
+                           resim=lambda satir: yuz_resmi(self.durum["oyuncular"][satir["id"]], self.durum, 30),
                            cift_tik=lambda satir: self.ilk11_degistir(satir["id"]))
         for sutun, genislik in (("11", 34), ("No", 40), ("Mvk", 44), ("Yaş", 44), ("Pot.", 46), ("Değer", 76),
                                 ("Form", 46), ("Maaş", 80), ("Sözleşme", 70), ("Maç", 44), ("Gol", 44), ("Asist", 48)):

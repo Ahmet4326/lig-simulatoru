@@ -13,6 +13,7 @@ from oyun.hoca import hoca_karnesi
 from oyun.kupa import takimin_kupasi
 from oyun.ligler_veri import LIGLER, KUPALAR
 from oyun.moral import takim_morali, moral_yazisi
+from arayuz.yuzler import yuz_resmi
 from oyun.oyuncu import deger_yazisi
 from oyun.sozlesme import toplam_maas
 from oyun.veriler import MEVKILER
@@ -56,7 +57,8 @@ class KuluplerSayfasi(Sayfa):
         govde.rowconfigure(0, weight=1)
         self.kadro = Tablo(govde, ("No", "Oyuncu", "Mvk", "Yaş", "Reyting", "Değer", "Maç", "Gol", "Asist",
                                    "Ort. Puan", "Avr. Maç", "Durum"),
-                           {"Oyuncu": 180, "Durum": 90}, yukseklik=18,
+                           {"Oyuncu": 180, "Durum": 90}, yukseklik=14,
+                           resim=lambda satir: yuz_resmi(self.durum["oyuncular"][satir["id"]], self.durum, 30),
                            cift_tik=lambda s: self.uyg.oyuncu_ac(s["id"]))
         for sutun, genislik in (("No", 40), ("Mvk", 44), ("Yaş", 44), ("Değer", 76)):
             self.kadro.sutun_genisligi(sutun, genislik)

@@ -20,6 +20,7 @@ from oyun.mac_motoru import (ATAK_SAYISI, UZATMA_ATAK_SAYISI, TEMEL_GOL_OLASILIG
                              agirlikli_sec, takim_istatistigi_uret, oyuncu_puanlari_hesapla, mac_adamini_bul,
                              hoca_adi, dizilis_yazisi, penaltilari_at, menajerin_takimi)
 from oyun.oyuncu import ilk_onbir_sec
+from oyun.taktik import taktik_etkisi, yerlesim_cezasi
 from oyun.veriler import MENTALITELER
 
 DEGISIKLIK_HAKKI = 5
@@ -91,8 +92,10 @@ class CanliMac:
         rakip = self.rakip(taraf)
         hucum, savunma, orta = takim_gucleri(self.sahadakiler(taraf))
         r_hucum, r_savunma, r_orta = takim_gucleri(self.sahadakiler(rakip))
-        etki = takim_etkisi(self.durum, self.takim[taraf])
-        r_etki = takim_etkisi(self.durum, self.takim[rakip])
+        etki = takim_etkisi(self.durum, self.takim[taraf]) + \
+            yerlesim_cezasi(self.durum, self.takim[taraf], self.sahadakiler(taraf))
+        r_etki = takim_etkisi(self.durum, self.takim[rakip]) + \
+            yerlesim_cezasi(self.durum, self.takim[rakip], self.sahadakiler(rakip))
         olasilik = TEMEL_GOL_OLASILIGI + ((hucum + etki) - (r_savunma + r_etki)) * 0.004
         if taraf == "ev" and not self.tarafsiz:
             olasilik += EV_SAHIBI_AVANTAJI
@@ -100,6 +103,8 @@ class CanliMac:
         kendi, _ = MENTALITELER[self.mentalite[taraf]]
         _, rakip_carpan = MENTALITELER[self.mentalite[rakip]]
         olasilik *= kendi * rakip_carpan
+        olasilik *= taktik_etkisi(self.durum, self.takim[taraf])["kendi"] * \
+            taktik_etkisi(self.durum, self.takim[rakip])["rakip"]
         # Eksik oyuncu: her eksik için gol şansı azalır, rakibinki artar
         olasilik *= 0.82 ** (11 - len(self.sahada[taraf])) * 1.15 ** (11 - len(self.sahada[rakip]))
         return max(0.02, min(0.4, olasilik))
@@ -108,6 +113,7 @@ class CanliMac:
         ev_orta = takim_gucleri(self.sahadakiler("ev"))[2]
         dep_orta = takim_gucleri(self.sahadakiler("dep"))[2]
         deger = 50 + round(ev_orta - dep_orta) + (0 if self.tarafsiz else 3)
+        deger += taktik_etkisi(self.durum, self.takim["ev"])["topla"] - taktik_etkisi(self.durum, self.takim["dep"])["topla"]
         deger += {"Defansif": -4, "Dengeli": 0, "Hücum": 4}[self.mentalite["ev"]]
         deger -= {"Defansif": -4, "Dengeli": 0, "Hücum": 4}[self.mentalite["dep"]]
         deger += 2 * (len(self.sahada["ev"]) - len(self.sahada["dep"]))
@@ -200,7 +206,12 @@ class CanliMac:
                 self.atak[taraf] += 1
                 if random.random() < olasilik:
                     olaylar.append(self.gol_at(taraf))
-            if not uzatmada and random.random() < KART_DAKIKA_OLASILIGI:
+                else:
+                    # Gol olmayan pozisyon: 3D görünümde şut olarak gösterilir
+                    atan = agirlikli_sec(self.sahadakiler(taraf), GOL_AGIRLIGI)
+                    sonuc = "kurtaris" if random.random() < 0.45 else "disari"
+                    olaylar.append(("firsat", taraf, f"{atan['ad']}|{sonuc}|{atan['id']}"))
+            if not uzatmada and random.random() < KART_DAKIKA_OLASILIGI * taktik_etkisi(self.durum, self.takim[taraf])["kart"]:
                 olay = self.kart_goster(taraf)
                 if olay:
                     olaylar.append(olay)

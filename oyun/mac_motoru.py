@@ -18,6 +18,7 @@ import random
 
 from oyun.moral import etkin_guc, moral_etkisi
 from oyun.oyuncu import ilk_onbir_sec, guc_degeri
+from oyun.taktik import taktik_etkisi, yerlesim_cezasi
 from oyun.veriler import MEVKILER, MENTALITELER
 
 ATAK_SAYISI = 10                 # bir takımın maçtaki tehlikeli atak sayısı
@@ -147,7 +148,7 @@ def oynayabilecekler(durum, takim, ceza_anahtari="ceza"):
     return kadro if len(kadro) >= 11 else tum_kadro
 
 
-def kartlari_uret(onbir, takim):
+def kartlari_uret(onbir, takim, carpan=1.0):
     """Bir takımın maçta gördüğü kartları üretir.
     Döndürür: (kartlar, atilanlar)
         kartlar   -> [[dakika, takım, oyuncu_id, oyuncu_adı, kart türü], ...]
@@ -156,7 +157,7 @@ def kartlari_uret(onbir, takim):
     kartlar = []
     sari_gorenler = set()
     atilanlar = {}
-    kart_sayisi = kac_kez(20, 0.095)          # ortalama 1.9 kart
+    kart_sayisi = kac_kez(20, 0.095 * carpan)          # ortalama 1.9 kart (yüksek preste daha çok)
     for dakika in sorted(random.sample(range(3, 91), kart_sayisi)):
         sahadakiler = [o for o in onbir if o["id"] not in atilanlar]
         if len(sahadakiler) <= 8:
@@ -306,8 +307,8 @@ def mac_oyna(durum, ev, dep, tarafsiz=False, ceza_anahtari="ceza"):
     #    Teknik direktörün etkisi hücuma da savunmaya da eklenir.
     ev_hucum, ev_savunma, ev_orta = takim_gucleri(ev_onbir)
     dep_hucum, dep_savunma, dep_orta = takim_gucleri(dep_onbir)
-    ev_hoca = takim_etkisi(durum, ev)
-    dep_hoca = takim_etkisi(durum, dep)
+    ev_hoca = takim_etkisi(durum, ev) + yerlesim_cezasi(durum, ev, ev_onbir)
+    dep_hoca = takim_etkisi(durum, dep) + yerlesim_cezasi(durum, dep, dep_onbir)
     ev_olasilik = gol_olasiligi(ev_hucum + ev_hoca, dep_savunma + dep_hoca, ev_sahibi=not tarafsiz)
     dep_olasilik = gol_olasiligi(dep_hucum + dep_hoca, ev_savunma + ev_hoca)
 
@@ -319,9 +320,14 @@ def mac_oyna(durum, ev, dep, tarafsiz=False, ceza_anahtari="ceza"):
     ev_olasilik *= ev_kendi * dep_rakip
     dep_olasilik *= dep_kendi * ev_rakip
 
+    # 3b) Takım talimatları (pres, tempo, genişlik, savunma hattı, pas stili)
+    ev_taktik, dep_taktik = taktik_etkisi(durum, ev), taktik_etkisi(durum, dep)
+    ev_olasilik *= ev_taktik["kendi"] * dep_taktik["rakip"]
+    dep_olasilik *= dep_taktik["kendi"] * ev_taktik["rakip"]
+
     # 4) Kartlar. Kırmızı kart gören takım eksik kalır: gol şansı düşer, rakibinki artar
-    ev_kartlar, ev_atilanlar = kartlari_uret(ev_onbir, ev)
-    dep_kartlar, dep_atilanlar = kartlari_uret(dep_onbir, dep)
+    ev_kartlar, ev_atilanlar = kartlari_uret(ev_onbir, ev, ev_taktik["kart"])
+    dep_kartlar, dep_atilanlar = kartlari_uret(dep_onbir, dep, dep_taktik["kart"])
     if ev_atilanlar:
         ev_olasilik *= 0.8
         dep_olasilik *= 1.15
@@ -344,6 +350,7 @@ def mac_oyna(durum, ev, dep, tarafsiz=False, ceza_anahtari="ceza"):
     topla_oynama = 50 + round(ev_orta - dep_orta) + random.randint(-5, 5) + (0 if tarafsiz else 3)
     topla_oynama += {"Defansif": -4, "Dengeli": 0, "Hücum": 4}[ev_mentalite]
     topla_oynama -= {"Defansif": -4, "Dengeli": 0, "Hücum": 4}[dep_mentalite]
+    topla_oynama += ev_taktik["topla"] - dep_taktik["topla"]
     topla_oynama = max(25, min(75, topla_oynama))
 
     # 7) Oyuncu puanları, maçın adamı ve sakatlıklar

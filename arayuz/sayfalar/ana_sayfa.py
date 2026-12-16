@@ -19,7 +19,7 @@ from arayuz.bilesenler import (Tablo, kart_olustur, yazi_etiketi, rozet_resmi, f
                                temizle)
 from arayuz.sayfalar import Sayfa
 from arayuz.tema import (KART_RENGI, SOLUK_YAZI, BASARI_RENGI, UYARI_RENGI, HATA_RENGI, HABER_RENKLERI,
-                         ARKA_PLAN)
+                         ARKA_PLAN, VURGU)
 
 
 class AnaSayfa(Sayfa):
@@ -65,12 +65,15 @@ class AnaSayfa(Sayfa):
         sag = ttk.Frame(govde)
         sag.grid(row=0, column=1, sticky="nsew")
         self.tablo_basligi = bolum_basligi(sag, "Puan durumu", pady=(0, 4))
-        self.lig_tablosu = Tablo(sag, ("#", "Takım", "O", "AV", "P"), {"Takım": 200}, yukseklik=12,
+        self.lig_tablosu = Tablo(sag, ("#", "Takım", "O", "AV", "P"), {"Takım": 200}, yukseklik=9,
                                  rozet_sutunu="Takım", siralanabilir=False,
                                  cift_tik=lambda s: self.uyg.takim_ac(s["Takım"]))
         for sutun in ("#", "O", "AV", "P"):
             self.lig_tablosu.sutun_genisligi(sutun, 42)
         self.lig_tablosu.pack(fill="both", expand=True)
+        bolum_basligi(sag, "Yapılacaklar")
+        self.yapilacaklar = tk.Frame(sag, background=ARKA_PLAN)
+        self.yapilacaklar.pack(fill="x")
         bolum_basligi(sag, "Son haberler")
         self.haberler = tk.Frame(sag, background=ARKA_PLAN)
         self.haberler.pack(fill="x")
@@ -83,6 +86,7 @@ class AnaSayfa(Sayfa):
         else:
             self.izleyici_yenile()
         self.haberleri_doldur()
+        self.yapilacaklari_doldur()
 
     # -------------------------------------------------------- kariyer modu
 
@@ -176,6 +180,52 @@ class AnaSayfa(Sayfa):
             for iid, satir in self.lig_tablosu.satirlar.items():
                 if satir["Takım"] == takim:
                     self.lig_tablosu.agac.see(iid)
+
+    def yapilacaklari_doldur(self):
+        """Menajeri bekleyen işler; tıklanınca ilgili sayfa açılır."""
+        temizle(self.yapilacaklar)
+        durum = self.durum
+        takim = self.benim
+        isler = []
+        okunmamis = sum(1 for h in durum.get("haberler", []) if not h["okundu"])
+        if okunmamis:
+            isler.append(("✉", f"{okunmamis} okunmamış mesajınız var", "haberler"))
+        if takim:
+            from oyun.sezon import menajerin_gunluk_maci
+            from oyun.sozlesme import biten_sozlesmeler
+            from oyun.transfer import transfer_acik_mi
+            bilgi = menajerin_gunluk_maci(durum)
+            if bilgi:
+                rakip = bilgi["dep"] if bilgi["ev"] == takim else bilgi["ev"]
+                isler.append(("⚽", f"Bugün maç günü: {rakip}. Taktiğinizi kontrol edin, sonra 'Devam'a basın", "taktik"))
+            bitenler = biten_sozlesmeler(durum, takim)
+            if bitenler:
+                isler.append(("✍", f"{len(bitenler)} oyuncunun sözleşmesi bu sezon bitiyor", "kadro"))
+            if durum.get("gelen_teklifler"):
+                isler.append(("⇄", f"Oyuncularınız için {len(durum['gelen_teklifler'])} teklif bekliyor", "transfer"))
+            if transfer_acik_mi(durum):
+                isler.append(("€", "Transfer dönemi açık: kadronuzu güçlendirin", "transfer"))
+            eksikler = [i for i in durum["taktik"].get("ilk11", []) if durum["oyuncular"].get(i, {}).get("sakat")]
+            if eksikler:
+                isler.append(("✚", "İlk 11'inizde sakat oyuncu var", "taktik"))
+        elif durum.get("is_teklifleri"):
+            isler.append(("♜", "İş teklifleriniz var: yeni kulübünüzü seçin", "kariyer"))
+        if durum["asama"] == "sezon_bitti":
+            isler.append(("🏆", "Sezon bitti: özete bakın ve yeni sezona geçin", "sezon"))
+        if not isler:
+            yazi_etiketi(self.yapilacaklar, "Her şey yolunda. 'Devam' ile ilerleyin.", 10, renk=SOLUK_YAZI,
+                         zemin=ARKA_PLAN).pack(anchor="w")
+        for simge, metin, sayfa in isler[:6]:
+            satir = tk.Frame(self.yapilacaklar, background=KART_RENGI, cursor="hand2")
+            satir.pack(fill="x", pady=2)
+            a = yazi_etiketi(satir, simge, 11, True, renk=VURGU, width=3)
+            a.pack(side="left", padx=(6, 0), pady=5)
+            b = yazi_etiketi(satir, metin, 10, anchor="w")
+            b.pack(side="left", fill="x", expand=True)
+            c = yazi_etiketi(satir, "›", 12, True, renk=SOLUK_YAZI)
+            c.pack(side="right", padx=10)
+            for parca in (satir, a, b, c):
+                parca.bind("<Button-1>", lambda olay, s=sayfa: self.uyg.sayfa_ac(s))
 
     def haberleri_doldur(self):
         temizle(self.haberler)

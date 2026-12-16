@@ -10,6 +10,8 @@ from tkinter import ttk
 
 from oyun import istatistik
 from oyun.moral import form_yazisi
+from oyun.ozellikler import ozellikler, one_cikanlar, ozellik_rengi
+from arayuz.yuzler import yuz_resmi
 from oyun.oyuncu import piyasa_degeri, deger_yazisi
 from oyun.sozlesme import maas_yazisi
 from oyun.veriler import MEVKI_ADLARI
@@ -37,20 +39,17 @@ def istatistik_satiri(ust, baslik, a, satir):
 def oyuncu_profili_penceresi(uyg, oyuncu_id):
     durum = uyg.durum
     oyuncu = durum["oyuncular"][oyuncu_id]
-    pencere = yeni_pencere(uyg.pencere, oyuncu["ad"], "980x760")
+    pencere = yeni_pencere(uyg.pencere, oyuncu["ad"], "1180x880")
     zemin = ttk.Frame(pencere, padding=14)
     zemin.pack(fill="both", expand=True)
 
     # Üst kart: rozet, ad, kulüp, mevki
     ust = tk.Frame(zemin, background=KART_RENGI)
     ust.pack(fill="x")
-    numara_rengi, kenar = saha.takim_renkleri(durum, oyuncu["takim"])
-    numara = tk.Label(ust, text=str(oyuncu["forma_no"]), width=3, background=numara_rengi,
-                      foreground=saha.numara_rengi(numara_rengi), font=("Segoe UI Semibold", 26))
-    numara.pack(side="left", padx=16, pady=14, ipady=6)
+    tk.Label(ust, image=yuz_resmi(oyuncu, durum, 112), background=KART_RENGI).pack(side="left", padx=16, pady=12)
     kimlik = tk.Frame(ust, background=KART_RENGI)
     kimlik.pack(side="left", fill="y", pady=14)
-    yazi_etiketi(kimlik, oyuncu["ad"], 20, True).pack(anchor="w")
+    yazi_etiketi(kimlik, f"{oyuncu['forma_no']}. {oyuncu['ad']}", 20, True).pack(anchor="w")
     alt = f"{MEVKI_ADLARI[oyuncu['mevki']]} · {oyuncu['yas']} yaş · {oyuncu.get('uyruk') or '-'}"
     if oyuncu.get("altyapi"):
         alt += " · altyapıdan"
@@ -92,16 +91,34 @@ def oyuncu_profili_penceresi(uyg, oyuncu_id):
         yazi_etiketi(sag, "🏆 " + ", ".join(oyuncu["kariyer"]["kupalar"][-4:]), 9, renk=ALTIN, wraplength=380,
                      justify="left").pack(anchor="w", pady=(4, 0))
 
+    # Özellikler (1-20)
+    ozellik_karti = tk.Frame(zemin, background=KART_RENGI)
+    ozellik_karti.pack(fill="x", pady=(10, 0))
+    ozellik_baslik = tk.Frame(ozellik_karti, background=KART_RENGI)
+    ozellik_baslik.pack(fill="x", padx=16, pady=(10, 2))
+    yazi_etiketi(ozellik_baslik, "ÖZELLİKLER", 8, True, renk="#7a7a7a").pack(side="left")
+    yazi_etiketi(ozellik_baslik, "Öne çıkanlar: " + ", ".join(one_cikanlar(oyuncu)), 9, renk=ALTIN).pack(side="right")
+    izgara = tk.Frame(ozellik_karti, background=KART_RENGI)
+    izgara.pack(fill="x", padx=16, pady=(0, 10))
+    for sutun, (grup, degerler) in enumerate(ozellikler(oyuncu).items()):
+        kutu = tk.Frame(izgara, background=KART_RENGI)
+        kutu.grid(row=0, column=sutun, sticky="nw", padx=(0, 30))
+        yazi_etiketi(kutu, grup, 10, True, renk=SOLUK_YAZI).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        for satir, (ad, deger) in enumerate(degerler, start=1):
+            yazi_etiketi(kutu, ad, 9, anchor="w", width=15).grid(row=satir, column=0, sticky="w")
+            tk.Label(kutu, text=str(deger), width=3, background=ozellik_rengi(deger), foreground="#111111",
+                     font=("Segoe UI Semibold", 9)).grid(row=satir, column=1, pady=1)
+
     # Puan grafiği ve maç listesi
     gecmis = istatistik.oyuncu_mac_gecmisi(durum, oyuncu_id, 10)
     alan = ttk.Frame(zemin)
     alan.pack(fill="x", pady=(10, 0))
-    figur, eksen, tuval = grafik_olustur(alan, 9, 2.4)
+    figur, eksen, tuval = grafik_olustur(alan, 9, 2.0)
     figur.subplots_adjust(left=0.02, right=0.99, top=0.86, bottom=0.2)
     saha.oyuncu_puan_grafigi_ciz(eksen, gecmis)
     tuval.draw()
     maclar = Tablo(zemin, ("Tarih", "Yarışma", "Rakip", "Yer", "Skor", "Puan", "Gol", "Asist"), {"Rakip": 200},
-                   yukseklik=7, rozet_sutunu="Rakip", siralanabilir=False,
+                   yukseklik=5, rozet_sutunu="Rakip", siralanabilir=False,
                    cift_tik=lambda s: uyg.mac_ac(s["mac"]), bos_yazi="Bu sezon ilk 11'de oynamadı")
     maclar.pack(fill="both", expand=True, pady=(10, 0))
     maclar.doldur(gecmis)

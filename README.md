@@ -13,21 +13,25 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 
 ## Ekran görüntüleri
 
-| Maç detayı | Canlı maç |
+| 3D canlı maç (oyuncu değişikliği, taktik) | Maç öncesi ekranı |
 |---|---|
-| ![Maç detayı](docs/mac_detayi.png) | ![Canlı maç](docs/canli_mac.png) |
+| ![Canlı maç](docs/canli_mac.png) | ![Maç öncesi](docs/mac_oncesi.png) |
 
-| Avrupa kupası eleme ağacı | Puan durumu |
+| Taktik tahtası | Oyuncu profili ve özellikleri |
 |---|---|
-| ![Avrupa](docs/avrupa.png) | ![Puan durumu](docs/puan.png) |
+| ![Taktik](docs/taktik.png) | ![Oyuncu profili](docs/oyuncu_profili.png) |
 
-| Kadro ve taktik | Transfer piyasası |
+| Kadro | Avrupa kupası eleme ağacı |
 |---|---|
-| ![Kadro](docs/kadro.png) | ![Transfer](docs/transfer.png) |
+| ![Kadro](docs/kadro.png) | ![Avrupa](docs/avrupa.png) |
 
-| Kulüp sayfası | Kulüp seçimi |
+| Puan durumu | Ulusal kupa |
 |---|---|
-| ![Kulüpler](docs/kulupler.png) | ![Kulüp seçimi](docs/kulup_secimi.png) |
+| ![Puan durumu](docs/puan.png) | ![Ulusal kupa](docs/ulusal.png) |
+
+| Transfer piyasası | Maç detayı |
+|---|---|
+| ![Transfer](docs/transfer.png) | ![Maç detayı](docs/mac_detayi.png) |
 
 ## Özellikler
 
@@ -48,9 +52,18 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 - Final tarafsız sahada tek maçtır.
 - Katılım, galibiyet ve tur atlama için para ödülleri var.
 
+**Oyuncular**
+- Her oyuncunun kendine özgü bir portresi var (isminden türetilir, hep aynı çıkar; ten, saç, sakal, yaş izleri, kulüp forması).
+- 1-20 arası özellikler: teknik (bitiricilik, pas, dribbling...), zihinsel (pozisyon alma, vizyon...), fiziksel (hız, dayanıklılık...) ve kalecilik. Özellikler oyuncu geliştikçe değişir.
+
+**Taktik tahtası**
+- Oyuncuları sahada fareyle sürükleyip istediğiniz yere koyun; yedeklerle yer değiştirin.
+- Oyuncuyu kendi mevkisi dışındaki bölgede oynatırsanız takım güç kaybeder.
+- Takım talimatları maçı gerçekten etkiler: pres, tempo, genişlik, savunma hattı, pas stili.
+
 **Maç günü**
 - Her maçınızdan önce **maç öncesi ekranı** açılır: güç ve moral karşılaştırması, rakibin son 5 maçı, tehlikeli oyuncuları, tahmini oyun anlayışı ve sizin muhtemel 11'iniz. Diziliş ve oyun anlayışını burada değiştirebilirsiniz.
-- Maç **dakika dakika canlı** oynanır ve maça müdahale edebilirsiniz:
+- Maç **dakika dakika, 3D görünümde** oynanır: yayın kamerası topu takip eder, oyuncular dizilişe göre hareket eder, paslar, şutlar ve goller sahada görünür. Maça müdahale edebilirsiniz:
   - 5 oyuncu değişikliği hakkı,
   - oyun anlayışını (defansif / dengeli / hücum) maç içinde değiştirme,
   - devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
@@ -140,6 +153,8 @@ oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
   ulusal_kupa.py        ulusal kupalar (Türkiye Kupası, FA Cup...)
   moral.py              oyuncu formu ve takım morali
   sozlesme.py           sözleşmeler, maaşlar, serbest oyuncular
+  taktik.py             takım talimatları ve sahadaki yerleşim
+  ozellikler.py         oyuncu özellikleri (1-20)
   lig.py                fikstür, puan tablosu, ikili averaj
   kupa.py               Avrupa kupaları: lig aşaması, play-off, eleme ağacı, final
   takvim.py             sezon takvimi (hafta sonları, Avrupa geceleri, milli aralar)
@@ -156,6 +171,9 @@ arayuz/                 tkinter arayüzü
   baslangic.py          açılış ekranı ve kulüp seçimi
   mac_oncesi.py         maç öncesi ekranı (rakip analizi, taktik)
   mac_detay.py          maç detayı ve canlı maç penceresi
+  mac_3d.py             canlı maçın 3D görünümü (perspektif çizim)
+  yuzler.py             oyuncu portreleri
+  yardim.py             'Nasıl oynanır?' rehberi ve ipuçları
   saha.py               matplotlib çizimleri (saha, istatistik, olaylar)
   sayfalar/             ana sayfa, kadro, transfer, puan durumu, Avrupa, ...
 araclar/                gerçek kadroları ve logoları Wikipedia/Wikidata'dan indiren araç
@@ -181,6 +199,7 @@ Goller, asistler ve kartlar oyuncuların mevkisine göre ağırlıklı olarak da
   - Açık bir kaynakta oyuncu reytingi olmadığı için reytingler **tahminidir**. Tanınmış oyunculara elle reyting verildi; diğerleri kulübün gücü, oyuncunun yaşı ve forma numarasına göre hesaplandı.
 - `veri/logolar/`: kulüp logoları (Wikipedia'daki kulüp sayfalarından).
 - `veri/teknik_direktorler.csv`: Süper Lig kulüplerinin teknik direktörleri. Diğer kulüplerin hocaları oyunda üretilir.
+- Oyuncu portreleri programın çizdiği resimlerdir; gerçek kişilerin görünüşünü yansıtmaz.
 - Altyapıdan gelen gençler ve kadrosu bulunamayan birkaç kulübün oyuncuları ülkelere göre isim havuzlarından üretilir. Bu isimler gerçek kişileri temsil etmez.
 
 Verileri güncellemek için (internet gerekir, indirilenler `araclar/onbellek/` klasöründe saklanır):

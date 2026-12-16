@@ -17,6 +17,7 @@ from oyun.takvim import transfer_donemi_mi, tarih_yazisi
 from arayuz import bilesenler
 from arayuz.bilesenler import yazi_etiketi, rozet_resmi, logo_resmi
 from arayuz.mac_detay import mac_detay_penceresi, CanliMacPenceresi
+from arayuz.yardim import rehberi_ac, Ipucu
 from arayuz.tema import (stilleri_ayarla, baslik_cubugunu_koyu_yap, YAN_PANEL, UST_CUBUK, YAZI,
                          SOLUK_YAZI, VURGU, BASARI_RENGI, HATA_RENGI, UYARI_RENGI, KALIN_YAZI_TIPI, YAZI_TIPI,
                          CIZGI_RENGI)
@@ -26,10 +27,32 @@ PROGRAM_ADI = "Lig Simülatörü"
 SURUM = "2.0"
 
 # Soldaki menü: (anahtar, görünen ad, simge, sadece kariyer modunda mı)
+IPUCLARI = {"devam": "Bir gün ilerler (kısayol: Boşluk). Maçınız varsa önce maç öncesi ekranı açılır.",
+            "sonraki": "Bir sonraki maçınızın gününe kadar ilerler ve maç öncesi ekranını açar.",
+            "ay": "İçinde bulunulan ayın kalan günlerini hızlıca oynatır (maçlarınız canlı oynanmaz).",
+            "sezon_bitir": "Sezonun kalan bütün maçlarını hızlıca oynatır."}
+MENU_ACIKLAMALARI = {
+    "ana": "Kulübünüzün özeti, sıradaki maçlar ve yapılacaklar",
+    "haberler": "Maç sonuçları, yönetim mesajları, transfer teklifleri",
+    "kadro": "Oyuncularınız: form, maaş, sözleşme; ilk 11 seçimi",
+    "taktik": "Taktik tahtası: oyuncuları sahada sürükleyin, takım talimatlarını seçin",
+    "transfer": "Oyuncu arama, teklif, satış, serbest oyuncular",
+    "puan": "Liglerin puan tabloları",
+    "fikstur": "Hafta hafta maçlar ve sonuçlar",
+    "avrupa": "Şampiyonlar Ligi, Avrupa Ligi, Konferans Ligi",
+    "ulusal": "Türkiye Kupası, FA Cup ve diğer ulusal kupalar",
+    "oyuncular": "Gol, asist, puan sıralamaları ve oyuncu arama",
+    "kulupler": "Bütün kulüplerin kadroları ve istatistikleri",
+    "sezon": "Sezonun istatistikleri ve ödülleri",
+    "gecmis": "Biten sezonların şampiyonları ve ödülleri",
+    "kariyer": "Menajer profiliniz, iş teklifleri, gelir-gider",
+}
+
 MENU = (
     ("ana", "Ana Sayfa", "⌂", False),
     ("haberler", "Gelen Kutusu", "✉", False),
-    ("kadro", "Kadro & Taktik", "☰", True),
+    ("kadro", "Kadro", "☰", True),
+    ("taktik", "Taktik", "⚑", True),
     ("transfer", "Transfer", "⇄", True),
     ("puan", "Puan Durumu", "≡", False),
     ("fikstur", "Fikstür", "▦", False),
@@ -51,6 +74,8 @@ def sayfa_sinifi(anahtar):
         from arayuz.sayfalar.gelen_kutusu import GelenKutusu as sinif
     elif anahtar == "kadro":
         from arayuz.sayfalar.kadro import KadroSayfasi as sinif
+    elif anahtar == "taktik":
+        from arayuz.sayfalar.taktik import TaktikSayfasi as sinif
     elif anahtar == "transfer":
         from arayuz.sayfalar.transfer import TransferSayfasi as sinif
     elif anahtar == "puan":
@@ -141,6 +166,9 @@ class Uygulama:
         self.pencere.bind("<Control-s>", lambda olay: self.kaydet())
         self.sayfa_ac("ana")
         self.ust_cubugu_yenile()
+        if self.kariyer_modu and not durum.get("rehber_goruldu"):
+            durum["rehber_goruldu"] = True
+            self.pencere.after(500, lambda: rehberi_ac(self.pencere))
         if durum.get("uyarilar"):
             self.bildirim(False, "Veri dosyalarında uyarılar var: " + durum["uyarilar"][0])
         else:
@@ -193,6 +221,8 @@ class Uygulama:
         menu_dugmesi = ttk.Menubutton(sag, text="☰  Oyun")
         oyun_menusu = tk.Menu(menu_dugmesi, tearoff=False, background="#2b2b2b", foreground=YAZI,
                               activebackground="#2f60d8", activeforeground="white", font=(YAZI_TIPI, 10))
+        oyun_menusu.add_command(label="Nasıl oynanır?", command=lambda: rehberi_ac(self.pencere))
+        oyun_menusu.add_separator()
         oyun_menusu.add_command(label="Kaydet            Ctrl+S", command=self.kaydet)
         oyun_menusu.add_command(label="Farklı kaydet…", command=self.farkli_kaydet)
         oyun_menusu.add_command(label="Kayıt yükle…", command=self.yukle)
@@ -214,6 +244,7 @@ class Uygulama:
             dugme = ttk.Button(sag, text=yazi, command=komut, style="Accent.TButton" if vurgulu else "TButton")
             dugme.pack(side="right", pady=20, padx=3)
             self.sim_dugmeleri[anahtar] = dugme
+            Ipucu(dugme, IPUCLARI[anahtar])
         self.yeni_sezon_dugmesi = ttk.Button(sag, text="Yeni sezona geç  ▸", style="Accent.TButton",
                                              command=self.yeni_sezon)
 
@@ -309,6 +340,7 @@ class Uygulama:
             rozet.pack(side="right", padx=12)
             parcalar = (satir, serit, rozet, simge_yazisi, yazi)
             self.menu_dugmeleri[anahtar] = parcalar
+            Ipucu(satir, MENU_ACIKLAMALARI.get(anahtar, ad))
             for parca in (satir, simge_yazisi, yazi, rozet):
                 parca.bind("<Button-1>", lambda olay, a=anahtar: self.sayfa_ac(a))
                 parca.bind("<Enter>", lambda olay, a=anahtar: self.menu_vurgula(a, True))

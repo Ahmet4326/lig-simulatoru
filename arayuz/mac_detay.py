@@ -164,7 +164,7 @@ def mac_detay_penceresi(ana, durum, sonuc, oyuncu_ac=None):
 
 # ------------------------------------------------------------ canlı maç
 
-HIZLAR = {"Yavaş": 450, "Normal": 200, "Hızlı": 60}      # bir dakikanın kaç milisaniye süreceği
+HIZLAR = {"Yavaş": 2600, "Normal": 1300, "Hızlı": 450}    # bir maç dakikasının kaç milisaniye süreceği
 OLAY_RENKLERI = {"kart_sari": "#f2c12e", "kart_kirmizi": "#e03131"}
 
 
@@ -186,7 +186,7 @@ class CanliMacPenceresi:
         self.mentalite = tk.StringVar(value=motor.mentalite[self.taraf])
         self.bitti_bildirildi = False
 
-        self.pencere = yeni_pencere(uyg.pencere, f"Canlı: {motor.takim['ev']} - {motor.takim['dep']}", "1240x800")
+        self.pencere = yeni_pencere(uyg.pencere, f"Canlı: {motor.takim['ev']} - {motor.takim['dep']}", "1420x940")
         self.pencere.protocol("WM_DELETE_WINDOW", self.kapat)
         self.pencere.grab_set()
         zemin = ttk.Frame(self.pencere, padding=12)
@@ -214,9 +214,14 @@ class CanliMacPenceresi:
 
         govde = ttk.Frame(zemin)
         govde.pack(fill="both", expand=True)
-        self.akis = tk.Text(govde, background=KART_RENGI, foreground="#e0e0e0", relief="flat", wrap="word",
-                            font=(YAZI_TIPI, 11), padx=16, pady=12, cursor="arrow")
-        self.akis.pack(side="left", fill="both", expand=True)
+        sol_sutun = ttk.Frame(govde)
+        sol_sutun.pack(side="left", fill="both", expand=True)
+        from arayuz.mac_3d import Mac3D
+        self.sahne = Mac3D(sol_sutun, self.durum, motor, height=540)
+        self.sahne.pack(fill="x")
+        self.akis = tk.Text(sol_sutun, background=KART_RENGI, foreground="#e0e0e0", relief="flat", wrap="word",
+                            font=(YAZI_TIPI, 11), padx=16, pady=10, cursor="arrow", height=8)
+        self.akis.pack(fill="both", expand=True, pady=(8, 0))
         renkler = saha.mac_renkleri(self.durum, motor.takim["ev"], motor.takim["dep"])
         self.akis.tag_configure("dakika", foreground=SOLUK_YAZI, font=(KALIN_YAZI_TIPI, 10))
         self.akis.tag_configure("gol_ev", foreground=renkler["ev"]["vurgu"], font=(KALIN_YAZI_TIPI, 12))
@@ -334,6 +339,10 @@ class CanliMacPenceresi:
                                                      "(seçmezseniz en uygun yedek girer).")
             elif tur == "degisiklik":
                 self.yaz(dakika, f"Oyuncu değişikliği ({takim}): {aciklama}", "degisiklik", "⇄")
+            elif tur == "firsat":
+                atan, sonuc, _ = aciklama.split("|")
+                self.yaz(dakika, f"{atan} ({takim}) şut çekti: " +
+                         ("kaleci kurtardı." if sonuc == "kurtaris" else "top az farkla dışarı gitti."), "normal", "◎")
             elif tur == "bilgi":
                 self.yaz(dakika, aciklama, "bilgi")
                 if self.motor.dakika in (45, 90) and not self.motor.bitti:
@@ -377,7 +386,9 @@ class CanliMacPenceresi:
         self.zamanlayici = None
         if self.duraklatildi or self.motor.bitti:
             return
-        self.olaylari_goster(self.motor.dakika_oyna())
+        olaylar = self.motor.dakika_oyna()
+        self.sahne.dakika(olaylar, HIZLAR[self.hiz.get()])
+        self.olaylari_goster(olaylar)
         if not self.duraklatildi and not self.motor.bitti:
             self.zamanlayici = self.pencere.after(HIZLAR[self.hiz.get()], self.ilerle)
 
@@ -433,6 +444,7 @@ class CanliMacPenceresi:
             self.sonuc = self.motor.sonuc()
         elif not hasattr(self, "sonuc"):
             self.sonuc = self.motor.sonuc()
+        self.sahne.durdur()
         self.pencere.grab_release()
         self.pencere.destroy()
         self.bitince(self.sonuc)

@@ -169,19 +169,27 @@ class Tablo(ttk.Frame):
     """
 
     def __init__(self, ust, sutunlar, genislikler=None, yukseklik=15, rozet_sutunu=None, cift_tik=None,
-                 secildi=None, bos_yazi="", siralanabilir=True, basliklar=None):
+                 secildi=None, bos_yazi="", siralanabilir=True, basliklar=None, resim=None):
         super().__init__(ust)
         genislikler = genislikler or {}
         basliklar = basliklar or {}
         self.sutunlar = list(sutunlar)
         self.rozet_sutunu = rozet_sutunu
+        self.resim = resim              # satır başındaki resmi veren fonksiyon (ör. oyuncu yüzü)
         self.satirlar = {}
         self.son_satirlar = []
         self.son_ayarlar = {}
         self.siralama = None            # (sütun, ters mi)
         self.cift_tik = cift_tik
         self.secildi = secildi
-        if rozet_sutunu is None:
+        if resim is not None:
+            stil = ttk.Style()
+            stil.configure("Yuz.Treeview", rowheight=34)
+            stil.layout("Yuz.Treeview.Item", stil.layout("Duz.Treeview.Item"))
+            self.agac = ttk.Treeview(self, columns=self.sutunlar, show="tree headings", height=yukseklik,
+                                     style="Yuz.Treeview")
+            self.agac.column("#0", width=42, minwidth=42, stretch=False, anchor="center")
+        elif rozet_sutunu is None:
             self.agac = ttk.Treeview(self, columns=self.sutunlar, show="headings", height=yukseklik)
         else:
             self.agac = ttk.Treeview(self, columns=self.sutunlar, show="tree headings", height=yukseklik,
@@ -241,7 +249,9 @@ class Tablo(ttk.Frame):
             if etiketler is not None:
                 tags += list(etiketler(satir))
             ayar = {"values": degerler, "tags": tags}
-            if self.rozet_sutunu is not None and durum and satir.get(self.rozet_sutunu, "") in durum["takimlar"]:
+            if self.resim is not None:
+                ayar["image"] = self.resim(satir)
+            elif self.rozet_sutunu is not None and durum and satir.get(self.rozet_sutunu, "") in durum["takimlar"]:
                 ayar["image"] = rozet_resmi(satir[self.rozet_sutunu])
             iid = self.agac.insert("", "end", **ayar)
             self.satirlar[iid] = satir
