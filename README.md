@@ -37,9 +37,13 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 |---|---|
 | ![Milli takımlar](docs/milli.png) | ![İstatistik merkezi](docs/merkez.png) |
 
-| Transfer piyasası | Maç detayı |
+| Transfer piyasası (satın al / kirala) | Kiralık oyuncular |
 |---|---|
-| ![Transfer](docs/transfer.png) | ![Maç detayı](docs/mac_detayi.png) |
+| ![Transfer](docs/transfer.png) | ![Kiralıklar](docs/kiralik.png) |
+
+| Maç detayı | |
+|---|---|
+| ![Maç detayı](docs/mac_detayi.png) | |
 
 ## Özellikler
 
@@ -82,6 +86,9 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
   - devre arasında, sakatlıkta ve kırmızı kartta maç kendiliğinden durur.
 - Rakip takım da skora göre taktik değiştirir ve oyuncu değişikliği yapar. Eleme maçlarında uzatma ve penaltılar da canlı oynanır.
 - 3D görünüm gerçekçi: oyuncular koşarken bacak ve kolları sallanır; hakem topu takip eder; LED reklam panoları ve file ağları var. Yerden paslar yavaşlayarak gider, havadan toplar sekerek düşer. Kaleci kurtarışlarda plonjona atlar, gol atan oyuncu köşe bayrağına koşup takım arkadaşlarıyla sevinir. Savunma düz bir hat halinde çıkar, forvetler ofsayt çizgisinde bekler, kamera atak yönüne doğru önden gider.
+- Maçın saati ve havası: hafta içi maçları akşam ışıklar altında, kış aylarında yağmurlu ya da karlı oynanabilir. Gündüz güneş tek gölge, gece ışık direkleri dört gölge düşürür.
+- Üç boyutlu stadyum: basamaklı ana tribün ve kale arkaları, takım renklerinde seyirci (deplasman taraftarı köşede), atakta dalgalanan ve golde zıplayan taraftarlar, gece fotoğraf flaşları. Yedek kulübeleri, teknik alanda maçı takip eden teknik direktörler, bayraklı yan hakemler.
+- Oyuncu hareketleri: pas ve şutta vuran bacak öne uzanır, ortalarda oyuncu kafa için sıçrar, kart gören oyuncu kayarak müdahale eder ve rakip yere düşer. Kalecilerin forması iki takımdan da farklı renktedir. Top yuvarlandıkça döner, gölgesi yükseldikçe küçülür; golde file dalgalanır. Penaltı noktaları ve yayları, köşe yayları ve rüzgârda sallanan köşe bayrakları var.
 - 3D görünümde kornerler ve serbest vuruşlar (baraj dahil) canlandırılır, ataklarda ofsayt çizgisi görünür, savunmacılar pres yapar, goller yavaş çekimde tekrar gösterilir.
 - Gerçek stadyum adları ve kapasiteleri; her maçın seyirci sayısı.
 - Canlı oynanan maçlardan sonra maç detayında iki takımın ısı haritası ve pas ağı görünür.
@@ -118,9 +125,16 @@ Avrupa'nın 8 liginde 150'den fazla kulüp, üç Avrupa kupası ve sezonlar boyu
 
 **Transfer**
 - Transfer dönemleri Ağustos, Ocak ve sezon arasıdır.
+- Teklifte ödemeyi taksitlendirebilirsiniz (%50 ya da %25 peşin, kalanı gelecek yaz). Satıcı kulübe sonraki satıştan pay (%30'a kadar) verebilir, oyuncuya maaş ve sözleşme süresi önerebilirsiniz. Her transferde oyuncunun menajerine ücret ödenir.
+- Kulüp teklifi reddederse istediği bedel "karşı teklif" olarak gösterilir. Bazı oyuncuların (İspanya'da hepsinin) serbest kalma bedeli vardır; bu bedeli ödeyen kulübe satıcı hayır diyemez.
 - Oyuncunun piyasa değeri reytingine, yaşına ve potansiyeline göre hesaplanır.
 - Satıcı kulüp teklifi oyuncunun kulüpteki önemine göre (yıldız / ilk 11 / yedek) değerlendirir. Aynı teklifi aynı gün tekrarlamak sonucu değiştirmez.
 - Yapay zekâ kulüpler kendi aralarında transfer yapar ve sizin oyuncularınıza teklif gönderir.
+
+**Kiralık oyuncular**
+- Başka kulüpten oyuncu kiralayın: maaşın ne kadarını (%25-100) üstleneceğinizi, kiralama ücretini ve isterseniz satın alma opsiyonunu (isteğe bağlı ya da zorunlu) teklif edin. Kulüpler yıldızlarını kiralık vermez.
+- Kendi oyuncularınızı kiralık gönderin: oyuncuyu oynatmak isteyen kulüplerden maaş payı, ücret ve opsiyon içeren talepler gelir.
+- Kiralık sezon sonunda biter. İsteğe bağlı opsiyonu transfer döneminde kullanabilirsiniz; zorunlu opsiyonda oyuncu kalır ve bedel gelecek yaz ödenir. Yapay zekâ kulüpler de süre bulamayan gençlerini kiralar ve beğendikleri oyuncunun opsiyonunu kullanır.
 
 **Uzun kariyer**
 - Oyuncular yaşa ve maç performansına göre gelişir ya da geriler.
@@ -191,7 +205,8 @@ oyun/                   oyun motoru (arayüzden bağımsız, saf Python)
   takvim.py             sezon takvimi (hafta sonları, Avrupa geceleri, milli aralar)
   sezon.py              oyunun kurulması, gün gün ilerleme, sezon sonu, gelişim, kayıt
   kariyer.py            menajer, yönetimin hedefi ve güveni, kovulma, iş teklifleri
-  transfer.py           transfer piyasası ve yapay zekâ transferleri
+  transfer.py           transfer piyasası, taksitler, satıştan pay, serbest kalma bedeli, yapay zekâ transferleri
+  kiralik.py            kiralık oyuncular, satın alma opsiyonları, sezon sonu dönüşleri
   hoca.py               teknik direktörler ve hoca değişiklikleri
   oyuncu.py             oyuncu üretimi, piyasa değeri, ilk 11 seçimi
   isimler.py            ülkelere göre isim havuzları

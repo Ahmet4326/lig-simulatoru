@@ -28,10 +28,10 @@ from oyun.ligler_veri import LIGLER, DIGER_KULUPLER, KUPALAR, KUPA_SIRASI
 from oyun.oyuncu import (kadrolari_yukle, kadro_uret, kadro_tamamla, forma_numaralarini_ver, oyuncu_ekle,
                          altyapi_oyuncusu_uret, en_iyi_onbir_ortalamasi, bos_oyuncu_istat, bos_avrupa_istat,
                          deger_yazisi)
-from oyun import moral, sozlesme, ulusal_kupa, scout, milli, basarimlar
+from oyun import moral, sozlesme, ulusal_kupa, scout, milli, basarimlar, kiralik
 from oyun.kariyer import guveni_degistir
 from oyun.takvim import takvim_olustur, tarih_yazisi, ay_adi, transfer_donemi_mi, ASAMA_ADLARI
-from oyun.transfer import yapay_zeka_transferleri, gelen_teklif_uret
+from oyun.transfer import yapay_zeka_transferleri, gelen_teklif_uret, taksitleri_ode
 from oyun.veriler import (BASLANGIC_SEZONU, DIZILISLER, HOCA_DOSYASI, KADRO_DOSYASI, KAYIT_SURUMU,
                           EN_DUSUK_REYTING, EN_YUKSEK_REYTING, MEVKI_ADLARI, KADRO_EN_AZ, KADRO_EN_FAZLA)
 
@@ -471,6 +471,7 @@ def transfer_gunu_isleri(durum):
         if ay_adi(durum["bugun"]) == "Ocak" and not durum.get("ocak_transferleri"):
             durum["ocak_transferleri"] = True
             transferler = yapay_zeka_transferleri(durum, OCAK_TRANSFER_SAYISI)
+            transferler += kiralik.yapay_zeka_kiralamalari(durum, 8)
             transfer_haberi(durum, transferler, "Devre arası transfer dönemi açıldı")
             takim = menajer_takimi(durum)
             bitenler = sozlesme.biten_sozlesmeler(durum, takim) if takim else []
@@ -941,6 +942,7 @@ def yeni_sezon_baslat(durum):
     emekli_sayisi, gencler = oyuncu_gelisimi(durum)
     for oyuncu in durum.get("serbest_oyuncular", []):
         oyuncu["yas"] += 1
+    kiralik_satirlari = kiralik.kiralik_donusleri(durum)
     ayrilanlar = sozlesme.sezon_sonu_sozlesmeler(durum)
     for hoca in list(durum["hocalar"].values()) + durum["serbest_hocalar"]:
         hoca["yas"] += 1
@@ -951,7 +953,9 @@ def yeni_sezon_baslat(durum):
     durum["sezon"] += 1
     sezonu_hazirla(durum, siralamalar)
     # Avrupa kupaları kurulduktan sonra transferler (katılım ödülleri bütçeye eklendi)
+    taksit_satirlari = taksitleri_ode(durum)
     transferler = yapay_zeka_transferleri(durum, YAZ_TRANSFER_SAYISI)
+    transferler += kiralik.yapay_zeka_kiralamalari(durum, 30)
     sozlesme.yapay_zeka_serbest_imzalari(durum)
     sozlesme.maas_butcelerini_guncelle(durum)
     durum["gelen_teklifler"] = []
@@ -959,6 +963,13 @@ def yeni_sezon_baslat(durum):
         haber_ekle(durum, "Sözleşmesi biten oyuncular ayrıldı",
                    "Sözleşmesi uzatılmayan şu oyuncular kulüpten ayrıldı:\n" +
                    "\n".join("• " + ad for ad in ayrilanlar), "transfer")
+
+    if kiralik_satirlari:
+        haber_ekle(durum, "Kiralıklar sona erdi", "Kiralık anlaşmaları sezonla birlikte bitti:\n" +
+                   "\n".join(kiralik_satirlari), "transfer")
+    if taksit_satirlari:
+        haber_ekle(durum, "Transfer taksitleri", "Geçen yaz ertelenen transfer ödemeleri yapıldı:\n" +
+                   "\n".join(taksit_satirlari), "transfer")
 
     mesaj = sezon_adi(durum["sezon"]) + " sezonu başladı!"
     if emekli_sayisi > 0:

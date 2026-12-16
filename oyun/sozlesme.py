@@ -55,7 +55,18 @@ def sozlesme_yazisi(oyuncu):
 
 
 def toplam_maas(durum, takim):
-    return sum(durum["oyuncular"][oyuncu_id].get("maas", 0) for oyuncu_id in durum["kadrolar"][takim])
+    """Kulübün ödediği yıllık maaşlar. Kiralık oyuncunun maaşı, anlaşmadaki paya göre
+    kiralayan kulüple sahibi arasında bölünür."""
+    toplam = 0.0
+    for oyuncu_id in durum["kadrolar"][takim]:
+        oyuncu = durum["oyuncular"][oyuncu_id]
+        kiralik = oyuncu.get("kiralik")
+        toplam += oyuncu.get("maas", 0) * (kiralik["pay"] if kiralik else 1)
+    for oyuncu_id in durum.get("kiraliklar", []):
+        oyuncu = durum["oyuncular"].get(oyuncu_id)
+        if oyuncu and oyuncu.get("kiralik") and oyuncu["kiralik"]["sahip"] == takim:
+            toplam += oyuncu.get("maas", 0) * (1 - oyuncu["kiralik"]["pay"])
+    return toplam
 
 
 def maas_butcesi(durum, takim):
@@ -96,8 +107,11 @@ def sozlesme_uzat(durum, oyuncu_id, yil, maas):
     """Menajer kendi oyuncusunun sözleşmesini uzatmak ister. Döndürür: (kabul mü, açıklama)"""
     oyuncu = durum["oyuncular"].get(oyuncu_id)
     takim = menajer_takimi(durum)
-    if oyuncu is None or oyuncu["takim"] != takim:
+    sahibi = (oyuncu or {}).get("kiralik", {}).get("sahip") if oyuncu and oyuncu.get("kiralik") else None
+    if oyuncu is None or (oyuncu["takim"] != takim and sahibi != takim):
         return False, "Bu oyuncu sizin kadronuzda değil."
+    if sahibi is not None and sahibi != takim:
+        return False, f"{oyuncu['ad']} kiralık; sözleşmesini sadece sahibi {sahibi} uzatabilir."
     if not 1 <= yil <= 5:
         return False, "Sözleşme 1 ile 5 yıl arasında olmalı."
     if maas - oyuncu.get("maas", 0) > bos_maas(durum, takim) + 1e-9:

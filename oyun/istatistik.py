@@ -818,6 +818,8 @@ def kadro_satirlari(durum, takim):
         satir.update({"No": oyuncu["forma_no"], "Avr. Maç": oyuncu["ks"]["mac"], "Avr. Gol": oyuncu["ks"]["gol"],
                       "Form": form_yazisi(oyuncu.get("form", 0)), "Sözleşme": oyuncu.get("sozlesme", 0) + 1,
                       "Maaş": maas_yazisi(oyuncu.get("maas", 0)).replace("/yıl", ""), "maas": oyuncu.get("maas", 0)})
+        if oyuncu.get("kiralik"):
+            satir["Oyuncu"] += "  (kiralık)"
         satirlar.append(satir)
     return satirlar
 
@@ -926,7 +928,8 @@ def transfer_satirlari(durum, sadece_bu_sezon=True, takim=None):
         if takim is not None and takim not in (kayit["Eski kulüp"], kayit["Yeni kulüp"]):
             continue
         satirlar.append({**kayit, "Tarih": kisa_tarih(kayit["Tarih"]) if kayit["Tarih"] else "",
-                         "Bedel": deger_yazisi(kayit["Bedel"]) if kayit["Bedel"] > 0 else "Bedelsiz"})
+                         "Bedel": deger_yazisi(kayit["Bedel"]) if kayit["Bedel"] > 0 else "Bedelsiz",
+                         "Tür": kayit.get("Tür", "Bonservis")})
     return satirlar
 
 

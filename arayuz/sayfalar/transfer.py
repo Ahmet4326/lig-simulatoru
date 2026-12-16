@@ -4,13 +4,16 @@
 #   Piyasa          -> filtrelerle oyuncu arama ve teklif yapma
 #   Oyuncu sat      -> kendi oyuncunuz için kulüplerden teklif toplama
 #   Gelen teklifler -> yapay zekâ kulüplerin oyuncularınız için teklifleri
+#   Kiralıklar      -> kiraladığınız ve kiraya verdiğiniz oyuncular, opsiyonlar, taksitler
 #   Transferler     -> bu sezon (ya da bütün sezonlar) yapılan transferler
+# Teklif panelinde satın alma (ödeme biçimi, sonraki satıştan pay, maaş, süre) ya da
+# kiralama (maaş payı, ücret, satın alma opsiyonu) seçilir.
 # =============================================================================
 
 import tkinter as tk
 from tkinter import ttk
 
-from oyun import istatistik, transfer, scout
+from oyun import istatistik, transfer, scout, kiralik
 from oyun.ligler_veri import LIGLER
 from oyun.oyuncu import piyasa_degeri, deger_yazisi
 from oyun.takvim import kisa_tarih
@@ -40,6 +43,7 @@ class TransferSayfasi(Sayfa):
         self.serbest_kur()
         self.satis_kur()
         self.gelen_kur()
+        self.kiralik_kur()
         self.gecmis_kur()
         self.defter.bind("<<NotebookTabChanged>>", lambda olay: self.yenile())
 
@@ -91,6 +95,7 @@ class TransferSayfasi(Sayfa):
         self.teklif_paneli.pack(side="left", fill="y", padx=(12, 0))
         self.teklif_paneli.pack_propagate(False)
         self.secili_aday = None
+        self.teklif_turu = tk.StringVar(value="satin")
         self.teklif_panelini_doldur()
 
     def piyasayi_doldur(self):
@@ -116,6 +121,7 @@ class TransferSayfasi(Sayfa):
 
     def aday_secildi(self, satir):
         self.secili_aday = satir["id"]
+        self.karsi_teklif = None
         self.teklif_panelini_doldur()
 
     def teklif_panelini_doldur(self, sonuc=None):
@@ -158,14 +164,15 @@ class TransferSayfasi(Sayfa):
             yazi_etiketi(ic, f"Maaş talebi: {maas_yazisi(talep)}" + ("" if sigar else "  (bütçeyi aşıyor)"), 9,
                          renk=SOLUK_YAZI if sigar else HATA_RENGI).pack(anchor="w", pady=(2, 12))
 
-        yazi_etiketi(ic, "Teklifiniz (M€)", 9, True, renk=SOLUK_YAZI).pack(anchor="w")
-        satir = tk.Frame(ic, background=KART_RENGI)
-        satir.pack(fill="x", pady=(2, 8))
-        self.bedel = ttk.Entry(satir, width=12)
-        self.bedel.insert(0, f"{piyasa_degeri(oyuncu):.1f}")
-        self.bedel.pack(side="left")
-        self.bedel.bind("<Return>", lambda olay: self.teklif_yap())
-        ttk.Button(satir, text="Teklif yap", style="Accent.TButton", command=self.teklif_yap).pack(side="left", padx=8)
+        secim = tk.Frame(ic, background=KART_RENGI)
+        secim.pack(fill="x", pady=(0, 6))
+        for deger, yazi in (("satin", "Satın al"), ("kirala", "Kirala")):
+            ttk.Radiobutton(secim, text=yazi, value=deger, variable=self.teklif_turu,
+                            command=self.teklif_panelini_doldur).pack(side="left", padx=(0, 12))
+        if self.teklif_turu.get() == "satin":
+            self.satin_alma_alanlari(ic, oyuncu)
+        else:
+            self.kiralama_alanlari(ic, oyuncu)
         butce = self.durum["takimlar"][self.benim]["butce"] if self.benim else 0
         yazi_etiketi(ic, f"Bütçeniz: {deger_yazisi(butce)}", 9, renk=SOLUK_YAZI).pack(anchor="w")
         if not transfer.transfer_acik_mi(self.durum):
@@ -177,6 +184,104 @@ class TransferSayfasi(Sayfa):
                          justify="left").pack(anchor="w", pady=(12, 0))
         ttk.Button(ic, text="Oyuncu profili", command=lambda: self.uyg.oyuncu_ac(oyuncu["id"])).pack(
             side="bottom", fill="x")
+
+    def alan(self, ic, baslik, genislik=10, deger=""):
+        """Etiketli küçük giriş kutusu (iki sütunlu ızgarada)."""
+        cerceve = tk.Frame(ic, background=KART_RENGI)
+        yazi_etiketi(cerceve, baslik, 8, renk=SOLUK_YAZI).pack(anchor="w")
+        kutu = ttk.Entry(cerceve, width=genislik)
+        kutu.insert(0, deger)
+        kutu.pack(anchor="w")
+        return cerceve, kutu
+
+    def satin_alma_alanlari(self, ic, oyuncu):
+        izgara = tk.Frame(ic, background=KART_RENGI)
+        izgara.pack(fill="x")
+        cerceve, self.bedel = self.alan(izgara, "Bedel (M€)", 10, f"{piyasa_degeri(oyuncu):.1f}")
+        cerceve.grid(row=0, column=0, sticky="w", pady=(0, 4))
+        self.bedel.bind("<Return>", lambda olay: self.teklif_yap())
+        talep = maas_talebi(self.durum, oyuncu, self.benim) if self.benim else 0
+        cerceve, self.maas = self.alan(izgara, "Maaş (M€/yıl)", 10, f"{talep:.3f}")
+        cerceve.grid(row=0, column=1, sticky="w", padx=(10, 0), pady=(0, 4))
+        cerceve = tk.Frame(izgara, background=KART_RENGI)
+        yazi_etiketi(cerceve, "Süre (yıl)", 8, renk=SOLUK_YAZI).pack(anchor="w")
+        self.sure = ttk.Spinbox(cerceve, from_=1, to=5, width=6)
+        self.sure.set(4 if oyuncu["yas"] <= 27 else 2)
+        self.sure.pack(anchor="w")
+        cerceve.grid(row=1, column=0, sticky="w", pady=(0, 4))
+        cerceve = tk.Frame(izgara, background=KART_RENGI)
+        yazi_etiketi(cerceve, "Satıştan pay (%)", 8, renk=SOLUK_YAZI).pack(anchor="w")
+        self.satis_payi = ttk.Spinbox(cerceve, from_=0, to=30, increment=5, width=6)
+        self.satis_payi.set(0)
+        self.satis_payi.pack(anchor="w")
+        cerceve.grid(row=1, column=1, sticky="w", padx=(10, 0), pady=(0, 4))
+        yazi_etiketi(ic, "Ödeme", 8, renk=SOLUK_YAZI).pack(anchor="w")
+        self.odeme = ttk.Combobox(ic, values=list(transfer.ODEME_SECENEKLERI), state="readonly", width=30)
+        self.odeme.current(0)
+        self.odeme.pack(anchor="w", pady=(0, 6))
+        ucret = transfer.menajer_ucreti(oyuncu, piyasa_degeri(oyuncu))
+        notlar = [f"Menajer ücreti ≈ {deger_yazisi(ucret)}"]
+        serbest = transfer.serbest_kalma_bedeli(self.durum, oyuncu)
+        if serbest is not None:
+            notlar.append(f"Serbest kalma bedeli: {deger_yazisi(serbest)} (bunu öderseniz kulüp hayır diyemez)")
+        yazi_etiketi(ic, "\n".join(notlar), 8, renk=SOLUK_YAZI, wraplength=280, justify="left").pack(anchor="w")
+        satir = tk.Frame(ic, background=KART_RENGI)
+        satir.pack(fill="x", pady=(6, 6))
+        ttk.Button(satir, text="Teklif yap", style="Accent.TButton", command=self.teklif_yap).pack(side="left")
+        if getattr(self, "karsi_teklif", None):
+            ttk.Button(satir, text=f"Karşı teklif: {deger_yazisi(self.karsi_teklif)}",
+                       command=self.karsi_teklifi_yaz).pack(side="left", padx=8)
+
+    def kiralama_alanlari(self, ic, oyuncu):
+        if kiralik.kiralik_yazisi(oyuncu):
+            yazi_etiketi(ic, "Bu oyuncu zaten kiralık oynuyor.", 9, renk=UYARI_RENGI).pack(anchor="w")
+            return
+        izgara = tk.Frame(ic, background=KART_RENGI)
+        izgara.pack(fill="x")
+        cerceve = tk.Frame(izgara, background=KART_RENGI)
+        yazi_etiketi(cerceve, "Maaşın üstlendiğiniz payı", 8, renk=SOLUK_YAZI).pack(anchor="w")
+        self.kiralik_pay = ttk.Combobox(cerceve, values=["%25", "%50", "%75", "%100"], state="readonly", width=8)
+        self.kiralik_pay.current(3)
+        self.kiralik_pay.pack(anchor="w")
+        cerceve.grid(row=0, column=0, sticky="w", pady=(0, 4))
+        cerceve, self.kiralik_ucret = self.alan(izgara, "Kiralama ücreti (M€)", 10,
+                                                f"{piyasa_degeri(oyuncu) * 0.05:.2f}")
+        cerceve.grid(row=0, column=1, sticky="w", padx=(10, 0), pady=(0, 4))
+        cerceve, self.kiralik_opsiyon = self.alan(izgara, "Satın alma opsiyonu (M€)", 10)
+        cerceve.grid(row=1, column=0, sticky="w", pady=(0, 4))
+        self.kiralik_zorunlu = tk.BooleanVar(value=False)
+        ttk.Checkbutton(izgara, text="Zorunlu", variable=self.kiralik_zorunlu).grid(row=1, column=1, sticky="sw",
+                                                                                   padx=(10, 0), pady=(0, 6))
+        yazi_etiketi(ic, f"Yıllık maaşı {maas_yazisi(oyuncu.get('maas', 0))}. Opsiyonu boş bırakırsanız sezon sonunda "
+                         "oyuncu kulübüne döner; zorunlu opsiyonda bedel gelecek yaz ödenir ve oyuncu sizde kalır.",
+                     8, renk=SOLUK_YAZI, wraplength=280, justify="left").pack(anchor="w")
+        ttk.Button(ic, text="Kiralık teklif et", style="Accent.TButton", command=self.kiralik_teklif_yap).pack(
+            anchor="w", pady=(6, 6))
+
+    def karsi_teklifi_yaz(self):
+        self.bedel.delete(0, "end")
+        self.bedel.insert(0, f"{self.karsi_teklif:.1f}")
+        self.odeme.current(0)
+
+    def kiralik_teklif_yap(self):
+        try:
+            pay = int(self.kiralik_pay.get().strip("%")) / 100
+            ucret = bedeli_oku(self.kiralik_ucret.get() or "0")
+            opsiyon_yazi = self.kiralik_opsiyon.get().strip()
+            opsiyon = bedeli_oku(opsiyon_yazi) if opsiyon_yazi else None
+        except ValueError:
+            ucret = None
+        if ucret is None or (self.kiralik_opsiyon.get().strip() and opsiyon is None):
+            self.teklif_panelini_doldur((False, "Ücret ve opsiyon için sayı yazın (ör. 0,5)."))
+            return
+        basarili, mesaj = kiralik.kiralik_teklifi(self.durum, self.secili_aday, pay, ucret, opsiyon,
+                                                  self.kiralik_zorunlu.get())
+        self.uyg.bildirim(basarili, mesaj)
+        if basarili:
+            self.uyg.kaydedilmedi = True
+            self.uyg.ust_cubugu_yenile()
+            self.piyasayi_doldur()
+        self.teklif_panelini_doldur((basarili, mesaj))
 
     def scout_gonder(self, oyuncu_id):
         basarili, mesaj = scout.oyuncu_izle(self.durum, oyuncu_id)
@@ -194,10 +299,21 @@ class TransferSayfasi(Sayfa):
 
     def teklif_yap(self):
         bedel = bedeli_oku(self.bedel.get())
-        if bedel is None:
-            self.teklif_panelini_doldur((False, "Bedel için sayı yazın (ör. 12,5)."))
+        maas = bedeli_oku(self.maas.get())
+        try:
+            yil, pay = int(self.sure.get()), int(self.satis_payi.get()) / 100
+        except ValueError:
+            yil = None
+        if bedel is None or maas is None or yil is None:
+            self.teklif_panelini_doldur((False, "Bedel, maaş, süre ve pay için sayı yazın (ör. 12,5)."))
             return
-        basarili, mesaj = transfer.teklif_yap(self.durum, self.secili_aday, bedel)
+        pesin = transfer.ODEME_SECENEKLERI[self.odeme.get()]
+        basarili, mesaj = transfer.teklif_yap(self.durum, self.secili_aday, bedel, pesin=pesin, satis_payi=pay,
+                                              maas=maas, yil=yil)
+        self.karsi_teklif = None
+        oyuncu = self.durum["oyuncular"].get(self.secili_aday)
+        if not basarili and oyuncu is not None and ("teklifi reddetti" in mesaj or "görüşmeyi reddetti" in mesaj):
+            self.karsi_teklif = transfer.istenen_bedel(self.durum, oyuncu)
         self.uyg.bildirim(basarili, mesaj)
         if basarili:
             self.uyg.kaydedilmedi = True
@@ -228,6 +344,14 @@ class TransferSayfasi(Sayfa):
         self.satis_teklifleri.pack(fill="x", pady=(6, 8))
         ttk.Button(sag, text="Seçili teklifi kabul et", style="Accent.TButton",
                    command=self.satisi_onayla).pack(fill="x")
+        ttk.Label(sag, text="Kiralık talepleri", style="AltBaslik.TLabel").pack(anchor="w", pady=(16, 0))
+        self.kiralik_talepleri = Tablo(sag, ("Kulüp", "Maaş payı", "Ücret", "Opsiyon"), {"Kulüp": 170}, yukseklik=4,
+                                       rozet_sutunu="Kulüp", siralanabilir=False,
+                                       bos_yazi="Bu oyuncuyu kiralamak\nisteyen kulüp yok")
+        for sutun, genislik in (("Maaş payı", 70), ("Ücret", 70), ("Opsiyon", 110)):
+            self.kiralik_talepleri.sutun_genisligi(sutun, genislik)
+        self.kiralik_talepleri.pack(fill="x", pady=(6, 8))
+        ttk.Button(sag, text="Seçili kulübe kiralık gönder", command=self.kiraliga_gonder).pack(fill="x")
         self.satis_mesaji = ttk.Label(sag, text="", wraplength=320, justify="left")
         self.satis_mesaji.pack(anchor="w", pady=(10, 0))
         self.satilacak = None
@@ -238,6 +362,10 @@ class TransferSayfasi(Sayfa):
         self.satis_basligi.configure(text=f"{oyuncu['ad']} için teklifler")
         teklifler = transfer.satis_teklifleri(self.durum, satir["id"])
         self.satis_teklifleri.doldur([{"Kulüp": t, "Bedel": deger_yazisi(b), "bedel": b} for t, b in teklifler])
+        self.kiralik_talepleri.doldur([
+            {"Kulüp": t["takim"], "Maaş payı": f"%{round(t['pay'] * 100)}", "Ücret": deger_yazisi(t["ucret"]),
+             "Opsiyon": (deger_yazisi(t["opsiyon"]) + (" zorunlu" if t["zorunlu"] else "")) if t["opsiyon"] else "-"}
+            for t in kiralik.kiralik_talepleri(self.durum, satir["id"])])
         self.satis_mesaji.configure(text=f"Piyasa değeri: {deger_yazisi(piyasa_degeri(oyuncu))}", foreground="#dddddd")
 
     def satisi_onayla(self):
@@ -252,6 +380,22 @@ class TransferSayfasi(Sayfa):
             self.uyg.kaydedilmedi = True
             self.satilacak = None
             self.satis_teklifleri.doldur([])
+            self.uyg.ust_cubugu_yenile()
+            self.kadromu_doldur()
+
+    def kiraliga_gonder(self):
+        talep = self.kiralik_talepleri.secili()
+        if talep is None or self.satilacak is None:
+            self.satis_mesaji.configure(text="Önce bir oyuncu ve bir kiralık talebi seçin.", foreground=HATA_RENGI)
+            return
+        basarili, mesaj = kiralik.kiraliga_gonder(self.durum, self.satilacak, talep["Kulüp"])
+        self.satis_mesaji.configure(text=mesaj, foreground=BASARI_RENGI if basarili else HATA_RENGI)
+        self.uyg.bildirim(basarili, mesaj)
+        if basarili:
+            self.uyg.kaydedilmedi = True
+            self.satilacak = None
+            self.satis_teklifleri.doldur([])
+            self.kiralik_talepleri.doldur([])
             self.uyg.ust_cubugu_yenile()
             self.kadromu_doldur()
 
@@ -305,6 +449,62 @@ class TransferSayfasi(Sayfa):
         self.uyg.ust_cubugu_yenile()
         self.gelenleri_doldur()
 
+    # -------------------------------------------------------- kiralıklar ve taksitler
+
+    def kiralik_kur(self):
+        sekme = ttk.Frame(self.defter, padding=10)
+        self.defter.add(sekme, text="Kiralıklar")
+        ttk.Label(sekme, text="Kiraladığınız oyuncular", style="AltBaslik.TLabel").pack(anchor="w")
+        sutunlar = ("Oyuncu", "Mvk", "Yaş", "Reyting", "Kulüp", "Maaş payı", "Opsiyon", "Maç", "Gol", "Ort. Puan")
+        self.gelen_kiraliklar = Tablo(sekme, sutunlar, {"Oyuncu": 190, "Kulüp": 170, "Opsiyon": 130}, yukseklik=6,
+                                      rozet_sutunu="Kulüp", cift_tik=lambda s: self.uyg.oyuncu_ac(s["id"]),
+                                      bos_yazi="Kiraladığınız oyuncu yok. Piyasa sekmesinde 'Kirala'yı seçin.")
+        self.gelen_kiraliklar.pack(fill="x", pady=(4, 4))
+        dugmeler = ttk.Frame(sekme)
+        dugmeler.pack(fill="x")
+        ttk.Button(dugmeler, text="Satın alma opsiyonunu kullan", style="Accent.TButton",
+                   command=self.opsiyonu_kullan).pack(side="left")
+        ttk.Label(sekme, text="Kiraya verdiğiniz oyuncular", style="AltBaslik.TLabel").pack(anchor="w", pady=(14, 0))
+        self.giden_kiraliklar = Tablo(sekme, sutunlar, {"Oyuncu": 190, "Kulüp": 170, "Opsiyon": 130}, yukseklik=6,
+                                      rozet_sutunu="Kulüp", cift_tik=lambda s: self.uyg.oyuncu_ac(s["id"]),
+                                      bos_yazi="Kiraya verdiğiniz oyuncu yok. 'Oyuncu sat' sekmesinden gönderebilirsiniz.")
+        self.giden_kiraliklar.pack(fill="x", pady=(4, 4))
+        ttk.Label(sekme, text="Bekleyen taksitler (yeni sezon başlarken ödenir)", style="AltBaslik.TLabel").pack(
+            anchor="w", pady=(14, 0))
+        self.taksit_tablosu = Tablo(sekme, ("Açıklama", "Borçlu", "Alacaklı", "Tutar"),
+                                    {"Açıklama": 260, "Borçlu": 170, "Alacaklı": 170}, yukseklik=4,
+                                    bos_yazi="Bekleyen taksit yok")
+        self.taksit_tablosu.pack(fill="both", expand=True, pady=(4, 0))
+
+    def kiraliklari_doldur(self):
+        gelenler, gidenler = kiralik.kiraliklarim(self.durum)
+
+        def satir(oyuncu, kulup):
+            k = oyuncu["kiralik"]
+            a = oyuncu["s"]
+            return {"Oyuncu": oyuncu["ad"], "Mvk": oyuncu["mevki"], "Yaş": oyuncu["yas"], "Reyting": oyuncu["guc"],
+                    "Kulüp": kulup, "Maaş payı": f"%{round(k['pay'] * 100)}",
+                    "Opsiyon": (deger_yazisi(k["opsiyon"]) + (" zorunlu" if k["zorunlu"] else "")) if k.get("opsiyon")
+                    else "-", "Maç": a["mac"], "Gol": a["gol"], "Ort. Puan": istatistik.ortalama_puan(a),
+                    "id": oyuncu["id"]}
+        self.gelen_kiraliklar.doldur([satir(o, o["kiralik"]["sahip"]) for o in gelenler])
+        self.giden_kiraliklar.doldur([satir(o, o["takim"]) for o in gidenler])
+        self.taksit_tablosu.doldur([{"Açıklama": t["aciklama"], "Borçlu": t["borclu"], "Alacaklı": t["alacakli"],
+                                     "Tutar": deger_yazisi(t["tutar"])} for t in self.durum.get("taksitler", [])
+                                    if self.benim in (t["borclu"], t["alacakli"])])
+
+    def opsiyonu_kullan(self):
+        satir = self.gelen_kiraliklar.secili()
+        if satir is None:
+            self.uyg.bildirim(False, "Önce kiraladığınız bir oyuncu seçin.")
+            return
+        basarili, mesaj = kiralik.opsiyonu_kullan(self.durum, satir["id"])
+        self.uyg.bildirim(basarili, mesaj)
+        if basarili:
+            self.uyg.kaydedilmedi = True
+            self.uyg.ust_cubugu_yenile()
+        self.kiraliklari_doldur()
+
     # -------------------------------------------------------- transfer geçmişi
 
     def gecmis_kur(self):
@@ -321,7 +521,7 @@ class TransferSayfasi(Sayfa):
         self.gecmis_ozeti = ttk.Label(araclar, text="", style="Soluk.TLabel")
         self.gecmis_ozeti.pack(side="right")
         self.gecmis = Tablo(sekme, ("Tarih", "Oyuncu", "Mevki", "Yaş", "Reyting", "Eski kulüp", "Yeni kulüp",
-                                    "Bedel"), {"Oyuncu": 180, "Eski kulüp": 170, "Yeni kulüp": 170}, yukseklik=18,
+                                    "Bedel", "Tür"), {"Oyuncu": 180, "Eski kulüp": 170, "Yeni kulüp": 170}, yukseklik=18,
                             cift_tik=lambda s: self.uyg.oyuncu_ac(s["id"]), bos_yazi="Henüz transfer yok")
         self.gecmis.pack(fill="both", expand=True)
 
@@ -358,6 +558,8 @@ class TransferSayfasi(Sayfa):
             self.kadromu_doldur()
         elif secili == 3:
             self.gelenleri_doldur()
+        elif secili == 4:
+            self.kiraliklari_doldur()
         else:
             self.gecmisi_doldur()
         if secili != 3:

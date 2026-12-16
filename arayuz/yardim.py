@@ -28,7 +28,9 @@ ADIMLAR = (
     ("5. Transfer ve sözleşmeler",
      "Transfer dönemleri Ağustos, Ocak ve sezon arasıdır. Transfer sayfasında oyuncu arayıp teklif yapın, serbest "
      "oyuncuları bonservissiz imzalayın. Maaş bütçenizi aşamazsınız. Sözleşmesi biten oyuncuları Kadro sayfasından "
-     "uzatmazsanız sezon sonunda ayrılırlar."),
+     "uzatmazsanız sezon sonunda ayrılırlar. Teklifte ödemeyi taksitlendirebilir, sonraki satıştan pay verebilir, "
+     "maaş ve süreyi belirleyebilirsiniz. 'Kirala' ile oyuncu kiralayın (maaş payı, ücret, satın alma opsiyonu); "
+     "kendi oyuncularınızı 'Oyuncu sat' sekmesinden kiralık gönderin."),
     ("6. Sezonu tamamlayın",
      "Lig, Avrupa kupaları ve ulusal kupada başarı yönetimin güvenini artırır. Hedefin çok gerisinde kalırsanız "
      "kovulursunuz; başarılı olursanız büyük kulüplerden teklif gelir. Sezon bitince 'Yeni sezona geç' düğmesine basın."),

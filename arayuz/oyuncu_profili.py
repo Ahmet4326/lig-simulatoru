@@ -87,6 +87,10 @@ def oyuncu_profili_penceresi(uyg, oyuncu_id):
     yazi_etiketi(sag, istatistik.evre_yazisi(oyuncu["yas"]), 10, True, renk=ALTIN).pack(anchor="w")
     yazi_etiketi(sag, f"Form: {form_yazisi(oyuncu.get('form', 0))}  ·  Sözleşme: Haziran {oyuncu.get('sozlesme', 0) + 1}"
                       f"  ·  Maaş: {maas_yazisi(oyuncu.get('maas', 0))}", 9, renk="#d0d0d0").pack(anchor="w", pady=(2, 0))
+    if oyuncu.get("kiralik"):
+        from oyun.kiralik import kiralik_yazisi
+        yazi_etiketi(sag, kiralik_yazisi(oyuncu), 9, True, renk="#9fd3ff", wraplength=380, justify="left").pack(
+            anchor="w", pady=(4, 0))
     kariyer = istatistik.kariyer_yazisi(oyuncu)
     if kariyer:
         yazi_etiketi(sag, kariyer, 9, renk=SOLUK_YAZI, wraplength=380, justify="left").pack(anchor="w", pady=(4, 0))
